@@ -67,6 +67,9 @@ FLICK = 0.5               # s away that is only the switch passing centre
 BACK_PAUSE = 0.5          # s after she comes back before the caller asks if she is there
 # §3.3: a call in on a trunk not yet answered gets another short ring every RERING.
 RERING = 10.0
+# §3.5: a trunk's front cord out this long, before the call is connected, has
+# hung up on the caller; back sooner, it was jostled, and the call goes on.
+HANG_UP_AFTER = 4.0
 # §6.2: speech that runs this long without a silence is taken as ended -
 # her greeting before the request, and any other wait for her. Greetings run
 # 1-2.6s; the detector has held "speech" for 5-12s on the loudspeaker's loop.
@@ -252,18 +255,37 @@ async def _answer(ctx: Ctx, caller: str) -> None:
             return seized and "the front cord pulled before she spoke"
     # tutor: from a room the game cannot see the cord go in, so both steps
     # are one line; a trunk is seized by the cord, so they are two (§7).
-    if _tutoring(ctx) is not None:
-        if caller.startswith("station/"):
-            await _tut(ctx, "answer-station", until=op)
-        else:
-            plugged = lambda b: b.on(f"{caller}/seize")
-            await _tut(ctx, "answer-trunk", until=plugged)
-            await ctx.b.wait_until(plugged, ctx.left(deadline))
-            await _tut(ctx, "talk", until=op, abort_if=pulled)
-    await ctx.b.wait_until(op, ctx.left(deadline), abort_if=pulled)
+    while True:
+        try:
+            if _tutoring(ctx) is not None:
+                if caller.startswith("station/"):
+                    await _tut(ctx, "answer-station", until=op)
+                else:
+                    plugged = lambda b: b.on(f"{caller}/seize")
+                    await _tut(ctx, "answer-trunk", until=plugged)
+                    await ctx.b.wait_until(plugged, ctx.left(deadline))
+                    await _tut(ctx, "talk", until=op, abort_if=pulled)
+            await ctx.b.wait_until(op, ctx.left(deadline), abort_if=pulled)
+            break
+        except Abandoned:
+            if pulled is None or not await _cord_back(ctx, caller):
+                raise
     # §9.1: the answer is the one point the loudspeaker moves.
     await ctx.set_monitor(caller)
     ctx.say_event(f"monitor: {ctx.scene.from_line}")
+
+
+async def _cord_back(ctx: Ctx, caller: str) -> bool:
+    """§3.5: a trunk caller's front cord is out. Whether it is back in within
+    HANG_UP_AFTER of coming out; if not, she has hung up on the caller."""
+    seize = f"{caller}/seize"
+    out_for = time.monotonic() - ctx.b.changed_at(seize)
+    try:
+        await ctx.b.wait_until(lambda b: b.on(seize), max(0.0, HANG_UP_AFTER - out_for))
+    except TimeoutError:
+        return False
+    ctx.say_event(f"{caller}: the front cord out briefly")
+    return True
 
 
 async def _request(ctx: Ctx, caller: str, abort_if) -> None:
@@ -506,7 +528,10 @@ async def _unless_abandoned(ctx: Ctx, caller: str, work: Awaitable):
         while True:
             await ctx.b.wait_until(lost, None)
             if caller.startswith("trunk/") and _tutoring(ctx) is None:
-                return "hung up on"         # §3.5: her front cord out of the trunk
+                # §3.5: her front cord out of the trunk, and not put back.
+                if await _cord_back(ctx, caller):
+                    continue
+                return "hung up on"
             wait = ABANDON_MISDIALLED if ctx.misdialled else ABANDON
             until = time.time() + wait
             while True:
@@ -793,6 +818,11 @@ async def _open_call(ctx: Ctx, caller: str, trunk: int | None = None) -> Outcome
         except TimeoutError:
             return Outcome(False, Reason.TIMEOUT)
         except Abandoned:
+            # §3.5: a trunk's front cord out a moment and back: on with the
+            # request, once she speaks again.
+            if (trunk is not None and not ctx.b.on(f"{caller}/seize")
+                    and await _cord_back(ctx, caller)):
+                continue
             # §3.3: she left before the request was heard; a room waits for
             # her to come back, asks if she is there, and asks again.
             if not await _waits_for_her(ctx, caller, trunk, "the request"):

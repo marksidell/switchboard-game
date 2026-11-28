@@ -2,7 +2,7 @@
 
 **Game Control and the Status Page**
 
-*Rev 126. The changes in each revision are in §15.*
+*Rev 127. The changes in each revision are in §15.*
 
 # 1. Overview
 
@@ -123,7 +123,7 @@ A caller she leaves before it is connected, and comes back to with the answering
 
 After a wrong number, her first return to the caller, however short, gets the request again in the same way: she has had to take her cord out of the trunk, and the guest wants to know what happened. Her second, the call still not put through, gets the caller giving up — "Never mind, operator. I'll try again later.", its `giveup` reaction — and hanging up 1.5s later; the call fails as `not connected`. Not in tutor pacing.
 
-**Hanging up on a trunk caller.** A front cord in a trunk answers its call, whether or not her key is thrown. Taking that cord out again before the call is connected hangs up on the caller: the call ends at once and fails as `hung up on` (§4). This holds from her answer, through the request, to the routing; a cord pulled before her key is thrown counts as well, but her key released with the cord still in does not. Half the time the caller calls back: the scene goes back into the deck, to be dealt between the third and the fifth call after, and rings in on whichever trunk §3.6 picks. The log says "will call back" or "will not call back". A scene that is part of a scenario, or that follows another (§6.1), does not call back. In tutor pacing a pulled trunk cord during routing still waits as for any caller left alone (§4, §7), and a caller hung up on does not call back.
+**Hanging up on a trunk caller.** A front cord in a trunk answers its call, whether or not her key is thrown. Taking that cord out again before the call is connected, and leaving it out for 4s, hangs up on the caller: the call ends and fails as `hung up on` (§4). Put back sooner, the cord was only jostled, and the call goes on; the log says "the front cord out briefly", and during the request the caller makes it once she speaks again. This holds from her answer, through the request, to the routing; a cord pulled before her key is thrown counts as well, but her key released with the cord still in does not. Half the time the caller calls back: the scene goes back into the deck, to be dealt between the third and the fifth call after, and rings in on whichever trunk §3.6 picks. The log says "will call back" or "will not call back". A scene that is part of a scenario, or that follows another (§6.1), does not call back. In tutor pacing a pulled trunk cord during routing still waits as for any caller left alone (§4, §7), and a caller hung up on does not call back.
 
 ## 3.6 Which Trunk a Call Rings In On
 
@@ -145,8 +145,8 @@ A failure is logged with its reason:
 | --- | --- |
 | `no answer` | The operator did not answer the calling line in time. |
 | `not connected` | The operator answered but did not connect the call in time — wrong station rung, number not dialled, or nothing done. |
-| `cut off` | A cord was pulled during the conversation — the calling or called line's `peer` went empty before the scene's end, and stayed empty for a second. A line that cannot hear — `peer` `"deaf"` or `"ambiguous"` — says nothing about its cord: its last `peer` stands, and a `peer` going empty or `op` going off while it cannot hear, or just as it stops, counts only after a second of hearing again, and at most 5s after it went. A howl on the loudspeaker swamps the pilots, and an operator keyed on two pairs at once makes every line on them hear two others. Not through the switchboard's reset (§2): from `ctl/power_cut` `"on"` until a second after it is `"off"` again, the lines' `peer`, `op` and `seize` stand as they were, and then take their latest values. Or, before the call was connected, the caller was left alone and hung up: the operator not on its line, the line patched to nothing, and no trunk up — for a trunk caller its own, though outside tutor pacing that is `hung up on` at once (§3.5); for a station any — for 30s, or 5s once a wrong number has been dialled for the call, counted afresh from the end of the tutor's wrong-cord line if the tutor says one meanwhile (§7.7). Never in tutor pacing (§7). A call to the operator is not cut off once she has replied, and from a room is cut off only if she stays away 30s; a busy or engaged call, not once she has spoken to the caller (§3.3). |
-| `hung up on` | The operator took her front cord out of a trunk caller's trunk after answering it and before the call was connected (§3.5). The caller may call back. |
+| `cut off` | A cord was pulled during the conversation — the calling or called line's `peer` went empty before the scene's end, and stayed empty for a second. A line that cannot hear — `peer` `"deaf"` or `"ambiguous"` — says nothing about its cord: its last `peer` stands, and a `peer` going empty or `op` going off while it cannot hear, or just as it stops, counts only after a second of hearing again, and at most 5s after it went. A howl on the loudspeaker swamps the pilots, and an operator keyed on two pairs at once makes every line on them hear two others. Not through the switchboard's reset (§2): from `ctl/power_cut` `"on"` until a second after it is `"off"` again, the lines' `peer`, `op` and `seize` stand as they were, and then take their latest values. Or, before the call was connected, the caller was left alone and hung up: the operator not on its line, the line patched to nothing, and no trunk up — for a trunk caller its own, though outside tutor pacing that is `hung up on` after 4s (§3.5); for a station any — for 30s, or 5s once a wrong number has been dialled for the call, counted afresh from the end of the tutor's wrong-cord line if the tutor says one meanwhile (§7.7). Never in tutor pacing (§7). A call to the operator is not cut off once she has replied, and from a room is cut off only if she stays away 30s; a busy or engaged call, not once she has spoken to the caller (§3.3). |
+| `hung up on` | The operator took her front cord out of a trunk caller's trunk after answering it and before the call was connected, and left it out for 4s (§3.5). The caller may call back. |
 | `timeout` | The operator did not speak when a line was waiting for them (calls to the operator, busy scenes, and a `wait:` line, §6.2). |
 | `misdialled` | The operator dialled the number with too many digits — a digit more within 3s of the last it needs — or too few, stopping 10s short of it, or nothing, 30s after taking the trunk, outside tutor mode. The trunk gets reorder, the fast busy, until she releases it; she may then take a trunk and dial again, and the call fails as `misdialled` only when the connect timeout runs out after a reorder. |
 
@@ -821,6 +821,12 @@ Before step 1: the certificate is issued (`host/README.md`, "The certificate"), 
 - **Screen wake lock** (§11.3). Possible now that the page is served over HTTPS: the page would hold a wake lock while `run` is on, and Auto-Lock could stay on. Whether it holds reliably for a Home Screen page on the iPad's iOS version is to be tried before it replaces the Auto-Lock instruction.
 
 # 15. Revision History
+
+## 15.127 Changes in Rev 127
+
+— A trunk cord out for less than 4s is not a hang-up (§3.5, §4), Mark's report, 2026-11-28: in `portland-callback` the seizure on trunk 4 dropped for 1.55s as he went to ring room 302, and Rev 126 ended the call as `hung up on` 0.9s into the drop, before his ring reached the room, which then never answered. Since 2026-11-25 a trunk's seizure has dropped and come back four times, for 0.92s to 3.23s. A front cord out of a trunk caller's trunk now hangs up on the caller only once it has been out 4s, at answer, request and routing alike.
+
+— Code consequence, for Claude Code: `HANG_UP_AFTER` and `_cord_back()` in flows.py, used by `_answer()`, `_open_call()` and `watch()` in `_unless_abandoned()`; `test_the_trunk_cord_out_a_moment_while_routing`; the hang-up tests set `HANG_UP_AFTER`.
 
 ## 15.126 Changes in Rev 126
 

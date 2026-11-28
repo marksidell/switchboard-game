@@ -1140,8 +1140,9 @@ async def test_she_leaves_before_the_request_and_comes_back(monkeypatch):
         "the station stayed off-hook while it waited, so its lamp lit"
 
 
-async def test_she_leaves_a_trunk_before_the_request():
-    """She answers a trunk and leaves before the request: cut off, as before (§3.3)"""
+async def test_she_leaves_a_trunk_before_the_request(monkeypatch):
+    """She answers a trunk and takes the cord out before the request: hung up on (§3.5)"""
+    monkeypatch.setattr(flows, "HANG_UP_AFTER", D * 10)
     h = Harness(scene(Shape.OUTSIDE_TO_STATION, from_line="pizza", from_station=None,
                       to_line="room214", to_station=2))
 
@@ -1171,8 +1172,9 @@ async def test_she_releases_the_key_on_a_trunk_before_the_request():
     assert not r.ok and r.reason == Reason.CUT_OFF, f"cut off: {r.reason!r}"
 
 
-async def test_she_plugs_into_a_trunk_and_pulls_out_before_the_key():
+async def test_she_plugs_into_a_trunk_and_pulls_out_before_the_key(monkeypatch):
     """A front cord into the ringing trunk and out again, the key never thrown: hung up on (§3.5)"""
+    monkeypatch.setattr(flows, "HANG_UP_AFTER", D * 10)
     h = Harness(scene(Shape.OUTSIDE_TO_STATION, from_line="pizza", from_station=None,
                       to_line="room214", to_station=2))
 
@@ -1193,6 +1195,7 @@ async def test_she_plugs_into_a_trunk_and_pulls_out_before_the_key():
 async def test_she_pulls_the_trunk_cord_while_routing(monkeypatch):
     """The front cord out of the trunk while she routes the call: hung up on at once (§3.5)"""
     monkeypatch.setattr(flows, "ABANDON", 10.0)
+    monkeypatch.setattr(flows, "HANG_UP_AFTER", D * 10)
     h = Harness(scene(Shape.OUTSIDE_TO_STATION, from_line="pizza", from_station=None,
                       to_line="room214", to_station=2))
 
@@ -1239,3 +1242,30 @@ async def test_a_trunk_with_a_cord_in_it_rings_no_more(monkeypatch):
     rings = [k for k, v in h.link.sent if k == "trunk/3/shortring/set" and v == "on"]
     assert r.reason == Reason.NO_ANSWER, r.reason
     assert len(rings) == 1, f"rang once only: {len(rings)}"
+
+
+async def test_the_trunk_cord_out_a_moment_while_routing(monkeypatch):
+    """The front cord out of the trunk for less than HANG_UP_AFTER: the call goes on (§3.5)"""
+    monkeypatch.setattr(flows, "HANG_UP_AFTER", D * 40)
+    h = Harness(scene(Shape.OUTSIDE_TO_STATION, from_line="pizza", from_station=None,
+                      to_line="room214", to_station=2))
+
+    async def op(h: Harness) -> None:
+        c, want = "trunk/3", 2
+        await answers(h, c)
+        await request_heard(h, c)
+        await h.b.update(f"{c}/op", "off")
+        await h.b.update(f"{c}/seize", "off")
+        await asyncio.sleep(D * 15)                     # past the op hold, short of HANG_UP_AFTER
+        await h.b.update(f"{c}/seize", "on")
+        await h.b.update(f"{c}/op", "on")
+        await asyncio.sleep(D * 5)
+        await h.b.update(f"station/{want}/ring", "on")
+        await h.b.wait_until(lambda b: b.on(f"station/{want}/hook"), 5)
+        await h.b.update(f"station/{want}/ring", "off")
+        await h.b.update(f"{c}/peer", f"station/{want}")
+        await h.b.update(f"station/{want}/peer", c)
+
+    r = await h.run(outside_to_station, op, 3)
+    assert r.ok, f"succeeds: {r.reason!r}"
+    assert any("front cord out briefly" in e for e in h.events), h.events
