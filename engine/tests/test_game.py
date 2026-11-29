@@ -1283,6 +1283,7 @@ async def test_the_game_won_at_the_decks_end(tmp_path):
     await asyncio.sleep(D * 15)
     on = {c.scene for c in g.slots}
     assert on == {"p0", "p1", "p2"}, f"its followers came: {sorted(on)}"
+    assert all(c.timeless and c.deadline is None for c in g.slots), "no deadline: they wait"
     assert g.tallies.started == started, "free: not started in the tallies"
     for t in list(g._flows.values()):
         t.cancel()

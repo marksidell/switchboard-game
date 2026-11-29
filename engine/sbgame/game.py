@@ -1007,6 +1007,11 @@ class Game:
         if self.gs.in_scenario(scene.id):
             # §4: a scenario's lamps wait their turn behind each other.
             cfg = dataclasses.replace(cfg, answer_timeout=cfg.scenario_answer_timeout)
+        if self.gs.is_free(scene.id):
+            # §6.5: the game won's callers wait as long as she takes.
+            cfg = dataclasses.replace(cfg, answer_timeout=NO_LIMIT,
+                                      connect_timeout=NO_LIMIT)
+            call.timeless = True
         if self.tutor is not None:
             # §7: nobody fails for being slow while she teaches.
             cfg = dataclasses.replace(cfg, answer_timeout=NO_LIMIT,

@@ -62,7 +62,7 @@ class Tallies:
 @dataclass
 class Call:
     """One call in progress, and the slot it publishes into."""
-    slot: int                  # 1-8
+    slot: int                  # 1-32
     number: int                # the call number within this game
     scene: str
     from_line: str
@@ -75,6 +75,7 @@ class Call:
     # Not published. The scheduler asks for it (§3.3) and an `after:` scene
     # is dropped unless the scene it follows reached it (§6.1).
     connected: bool = False
+    timeless: bool = False     # no deadline shown: the game won's calls (§6.5)
 
     def topics(self) -> dict[str, str]:
         """Every value this slot carries, as the page reads them."""
@@ -131,7 +132,7 @@ class Slots:
                         deadline: float | None = None) -> None:
         """§3.2: since and deadline before stage."""
         call.since = time.time()
-        call.deadline = None if self.timeless else deadline
+        call.deadline = None if self.timeless or call.timeless else deadline
         call.stage = stage
         await self._publish(f"game/call/{call.slot}/since", _t(call.since))
         await self._publish(f"game/call/{call.slot}/deadline", _t(call.deadline))
