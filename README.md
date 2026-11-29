@@ -48,7 +48,7 @@ start the next call.
 starting slowly and gradually increasing the pace over time.
 
 - In *listen* mode calls arrive automatically, but each one waits until
-the previous conversation has ended, allowing the audience to hear
+the previous call has ended, allowing the audience to hear
 each complete conversation.
 
 Normally, the game doesn't start the next call until after the player
