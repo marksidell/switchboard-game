@@ -16,7 +16,7 @@ calls allow a player to more fully experience what it was like to be a
 telephone operator.
 
 In the game, the player is the operator at the Hotel Ballard in 1958.[^1]
-Simulated calls arrive from various parties both inside and outside the
+Calls arrive from various parties both inside and outside the
 hotel, and the operator connects the calls as requested. The operator
 answers a call by plugging in a cord, and then asks what the caller wants,
 plugs the other cord of the pair into the jack for the desired destination,
