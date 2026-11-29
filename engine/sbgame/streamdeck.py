@@ -47,7 +47,8 @@ CLIENT_ID = "sbgame-deck"
 USERNAME = "sbgame-deck"                 # mqtt.md §9
 PASSWORD_FILE = "/etc/sbgame/mqtt-deck.pass"
 
-WON = (232, 190, 72)  # the strip's gold for a game won (§10)
+WON_BG = (22, 34, 70)     # a game won (§10): navy,
+WON_INK = (240, 200, 90)  # with gold lettering and a gold rule
 STALE = 2.5          # s without a heartbeat (§11.2)
 STOP_ARM = 3.0       # Stop's second press (§11.1)
 NEXT_GUARD = 3.0     # Next Call re-enables regardless (§5.1)
@@ -485,8 +486,9 @@ class Panel:
         stale = self.game_stale(now)
         if not stale and self.get("game/won") == "on" and not self.running():
             # §6.5: the game won, until the next starts.
-            d.rectangle((0, 0, STRIP_W, STRIP_H), fill=WON)
-            _centre(d, (0, 0, STRIP_W, STRIP_H), "Congratulations!", 52, BG)
+            d.rectangle((0, 0, STRIP_W, STRIP_H), fill=WON_BG)
+            d.rectangle((6, 6, STRIP_W - 7, STRIP_H - 7), outline=WON_INK, width=3)
+            _centre(d, (0, 0, STRIP_W, STRIP_H), "Congratulations!", 52, WON_INK)
             return img
         for i in range(len(DIALS)):
             x0 = i * SEG_W

@@ -1109,13 +1109,28 @@ class Game:
             return
         await self._reschedule(keep=True)
 
+    def _defer_in_chain(self, scene: SceneDef) -> str:
+        """Move a shuffled scenario's scene to the back of its order (§6.5)
+        and time the next from now. Returns the scene it now follows, or ""
+        if it is last already, or not in a shuffled scenario."""
+        nxt = self._chain_next.pop(scene.id, None)
+        if nxt is None:
+            return ""
+        tail = nxt.id
+        while tail in self._chain_next:
+            tail = self._chain_next[tail].id
+        self._chain_next[tail] = scene
+        self._schedule_after(nxt)
+        return tail
+
     def _won(self) -> bool:
         """§6.5: the deck's-end scenario over, the last of its calls ended:
         the game stops, with congratulations. Whether it has."""
         if not self._winning or not self.running or self.slots is None:
             return False
         if (any(self.gs.is_free(c.scene) for c in self.slots)
-                or any(self.gs.is_free(i) for i in self._pending_after)):
+                or any(self.gs.is_free(i) for i in self._pending_after)
+                or self._chain_next):
             return False
         self._winning = False
         self._spawn(self._congratulations(), "congratulations")
@@ -1288,6 +1303,7 @@ class Game:
             # gives way to it, so two never wait on each other.
             ahead_of: set[str] = set()
             behind: dict[int, str] = {}
+            trunk_said = False
             while self.running:
                 mine = self._pending_after.get(scene.id)
                 behind = {id(h): sid for sid, h in self._pending_after.items()
@@ -1303,6 +1319,22 @@ class Game:
                 live = self.gs.scenario_live(scene.id) if scene.concurrent else None
                 if live is not None and self.slots is not None:
                     full = full or sum(1 for c in self.slots if not c.connected) >= live
+                # §6.5: one rung in from outside waits for a free trunk too;
+                # in a shuffled scenario it goes to the back of the order
+                # meanwhile, so the calls behind it are not held up.
+                if (scene.concurrent and scene.from_station is None
+                        and self._free_trunk() is None):
+                    after = self._defer_in_chain(scene)
+                    if after:
+                        await self.say(f"{scene.id} waits for a free trunk, after {after}")
+                        self._pending_after.pop(scene.id, None)
+                        self._after_due.pop(scene.id, None)
+                        self._afters.pop(scene.id, None)
+                        return
+                    if not trunk_said:
+                        trunk_said = True
+                        await self.say(f"{scene.id} waits for a free trunk")
+                    full = True
                 if not tutor_busy and not full and not any(
                         lines & h.lines or people & h.people for h in others):
                     break

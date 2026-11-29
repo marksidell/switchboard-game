@@ -1288,9 +1288,10 @@ async def test_the_game_won_at_the_decks_end(tmp_path):
     for t in list(g._flows.values()):
         t.cancel()
     for _ in range(100):
-        if not g.running:
+        if not g.running and link.state_v.get("game/run") == "off":
             break
         await asyncio.sleep(D)
+    await asyncio.sleep(D * 5)              # the stop's last steps
     assert (g.tallies.success, g.tallies.fail) == (9, 1), "free: no success or failure"
     assert not g.running, "the game stopped when the last ended"
     assert link.state_v.get("game/won") == "on", "the deck is told"
@@ -1318,4 +1319,37 @@ async def test_a_shuffled_scenario_comes_in_a_random_order(tmp_path):
         assert sorted(order) == sorted(s.id for s in g.gs.chain("winner")), "each once"
         orders.add(tuple(order))
     assert len(orders) > 1, "not the script's order every time"
+    await sess.close()
+
+
+async def test_a_shuffled_scenario_call_waits_for_a_trunk(tmp_path):
+    """§6.5: a call from outside with no free trunk goes to the back of the
+    order, and once last waits for a trunk, rather than being lost."""
+    tmp = tmp_path
+    b, link, g, sess = await build_game(tmp, pace="manual")
+    await g.start()
+    g._scenarios_dealt.add("panic")
+    real = g._free_trunk
+    g._free_trunk = lambda: None                      # every trunk busy
+    pizza = dc.replace(g.gs.scenes["winner-pizza"], delay=D, delay_max=D)
+    hollis = dc.replace(g.gs.scenes["winner-hollis"], delay=D, delay_max=D)
+    g._chain_next = {pizza.id: hollis}
+    g._schedule_after(pizza)
+    for _ in range(100):
+        if any(c.scene == hollis.id for c in g.slots):
+            break
+        await asyncio.sleep(D)
+    log = link.state_v.get("game/log", "")
+    assert any(c.scene == hollis.id for c in g.slots), f"the next in the order went ahead: {log}"
+    assert "winner-pizza waits for a free trunk, after winner-hollis" in log, log
+    await asyncio.sleep(1.5)                          # its own delay, 1s, after hollis
+    assert pizza.id in g._pending_after and not any(c.scene == pizza.id for c in g.slots), \
+        "last now: it waits"
+    g._free_trunk = real
+    for _ in range(150):
+        if any(c.scene == pizza.id for c in g.slots):
+            break
+        await asyncio.sleep(D)
+    assert any(c.scene == pizza.id for c in g.slots), "and rings in once a trunk is free"
+    await g.stop("stop")
     await sess.close()
