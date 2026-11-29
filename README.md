@@ -56,6 +56,9 @@ has connected the current one. But in one scene everyone
 in the hotel calls at nearly the same time to complain about a dog who
 is causing havoc everywhere. (The dog is Martha, who can
 talk and enjoys ordering room service.)[^3]
+And, if the player gets through all the scenes with a 90% score,
+everyone in the hotel calls, one after another, to offer congratulations.
+Then the game ends.
 
 At the game's first public outing, two dozen people sat down at the
 board, most of them for the first time, and the game put through about
@@ -909,6 +912,15 @@ and the audience hears a chirp first. Echo cancellation would subtract the
 loudspeaker's sound from the microphone signal before it goes anywhere, so a
 howl could never start, and the speech detector would hear only the operator.
 I'd like to have it before I take the game to another conference.
+
+- A less expensive audio solution. The Ferrofish and RME Digiface are by far the 
+most costly items in the project. Perhaps I could
+replace them with per-channel USB audio interface circuits, but that solution would likely hit several
+software and hardware limits on a PC.
+In particular, each interface would run on its own clock, and keeping that many clocks in step is a hard problem.
+Another option would be to put audio codecs on the trunk
+and station boards, clocked by one small FPGA that hands all 32 channels to the PC as a single device.
+I've never programmed an FPGA, so that would be an adventure.
 
 *Hotel Ballard. How may I help you?*
 
