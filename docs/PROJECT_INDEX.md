@@ -38,6 +38,7 @@ The KiCad drawing guides for all three boards are in `archive/`, as records of h
 |---|---|---|
 | `real_phone.md` | **5** | How the decision for a real telephone on the board was reached, adopted 2026-10-23. |
 | `grandstream_trunk.md` | **7** | Bench notes on a Grandstream HT80x V2 ATA on a trunk jack. The design is `trunk_circuit.md` §4.5. |
+| `switchboard-v2-audio-io-handoff.md` | **2** | Proposal: codecs on the boards and an FPGA hub in place of the A32, and later the Digiface. Nothing built. |
 | `lenny-spec.txt` | — | Mark's spec for Lenny mode, as he wrote it. The design is `game_control.md` §8. |
 
 ## Task briefs
