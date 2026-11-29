@@ -813,8 +813,8 @@ async def test_she_leaves_after_replying_the_call_counts():
 
 
 async def test_she_leaves_before_replying_and_comes_back(monkeypatch):
-    """She leaves after the request, comes back: the caller asks if she is there (§3.3)"""
-    monkeypatch.setattr(flows, "ABANDON", D * 30)
+    """She leaves after the request, comes back: on hold, the caller waits for her reply (§3.3)"""
+    monkeypatch.setattr(flows, "ON_HOLD", D * 30)
     monkeypatch.setattr(flows, "BACK_PAUSE", D)
     h = Harness(_op_scene())
     _nudge(h)
@@ -842,15 +842,14 @@ async def test_she_leaves_before_replying_and_comes_back(monkeypatch):
     r = await h.run(to_operator, op)
     played = [v for k, v in h.link.sent if k == "station/12/play/set"]
     assert r.ok, f"succeeds: {r.reason!r}"
-    assert "nudge.1" in played, f"asked if she is there: {played}"
-    assert played.index("nudge.1") < played.index("t.2"), f"before going on: {played}"
-    assert ("station/12/hook/set", "off") not in h.link.sent[:h.link.sent.index(("station/12/play/set", "nudge.1"))], \
+    assert "nudge.1" not in played and "t.2" in played, f"waited for her reply: {played}"
+    assert ("station/12/hook/set", "off") not in h.link.sent[:h.link.sent.index(("station/12/play/set", "t.2"))], \
         "the station stayed off-hook while it waited, so its lamp lit"
 
 
 async def test_she_leaves_before_replying_and_does_not_come_back(monkeypatch):
     """She leaves after the request and stays away: cut off after the wait (§3.3)"""
-    monkeypatch.setattr(flows, "ABANDON", D * 10)
+    monkeypatch.setattr(flows, "ON_HOLD", D * 10)
     h = Harness(_op_scene())
 
     async def op(h: Harness) -> None:
@@ -1103,8 +1102,8 @@ async def test_after_a_wrong_number_asks_again_then_gives_up():
 
 
 async def test_she_leaves_before_the_request_and_comes_back(monkeypatch):
-    """She answers a room and leaves before the request: it waits, asks if she is there, asks again (§3.3)"""
-    monkeypatch.setattr(flows, "ABANDON", D * 30)
+    """She answers a room and leaves before the request: on hold, it waits silently, and asks once she speaks (§3.3)"""
+    monkeypatch.setattr(flows, "ON_HOLD", D * 30)
     monkeypatch.setattr(flows, "BACK_PAUSE", D)
     h = Harness(_op_scene())
     _nudge(h)
@@ -1134,10 +1133,11 @@ async def test_she_leaves_before_the_request_and_comes_back(monkeypatch):
     played = [v for k, v in h.link.sent if k == "station/12/play/set"]
     assert r.ok, f"succeeds: {r.reason!r}"
     assert any("left before the request" in e for e in h.events), h.events
-    assert "nudge.1" in played and played.index("nudge.1") < played.index("t.1"), \
-        f"asked if she is there, then made the request: {played}"
-    assert ("station/12/hook/set", "off") not in h.link.sent[:h.link.sent.index(("station/12/play/set", "nudge.1"))], \
+    assert "nudge.1" not in played and "t.1" in played, \
+        f"waited for her to speak, then made the request: {played}"
+    assert ("station/12/hook/set", "off") not in h.link.sent[:h.link.sent.index(("station/12/play/set", "t.1"))], \
         "the station stayed off-hook while it waited, so its lamp lit"
+    assert any("the operator is back" in e for e in h.events), h.events
 
 
 async def test_she_leaves_a_trunk_before_the_request(monkeypatch):
@@ -1157,8 +1157,9 @@ async def test_she_leaves_a_trunk_before_the_request(monkeypatch):
     assert not r.ok and r.reason == Reason.HUNG_UP, f"hung up on: {r.reason!r}"
 
 
-async def test_she_releases_the_key_on_a_trunk_before_the_request():
-    """Her key released with the front cord still in the trunk: cut off, not hung up on"""
+async def test_she_releases_the_key_on_a_trunk_before_the_request(monkeypatch):
+    """Her key released with the front cord still in the trunk: on hold, then cut off, not hung up on"""
+    monkeypatch.setattr(flows, "ON_HOLD", D * 10)
     h = Harness(scene(Shape.OUTSIDE_TO_STATION, from_line="pizza", from_station=None,
                       to_line="room214", to_station=2))
 
@@ -1170,6 +1171,68 @@ async def test_she_releases_the_key_on_a_trunk_before_the_request():
 
     r = await h.run(outside_to_station, op, 3)
     assert not r.ok and r.reason == Reason.CUT_OFF, f"cut off: {r.reason!r}"
+    assert any("waits for the operator" in e for e in h.events), h.events
+
+
+async def test_a_trunk_on_hold_waits_for_her(monkeypatch):
+    """Her key released with the front cord in, and back: the request once she speaks (§3.3)"""
+    monkeypatch.setattr(flows, "ON_HOLD", D * 30)
+    h = Harness(scene(Shape.OUTSIDE_TO_STATION, from_line="pizza", from_station=None,
+                      to_line="room214", to_station=2))
+    _nudge(h)
+    back = asyncio.Event()
+
+    async def op(h: Harness) -> None:
+        await answers(h, "trunk/3")
+        await asyncio.sleep(D * 2)
+        await h.b.update("trunk/3/op", "off")
+        await asyncio.sleep(D * 10)
+        back.set()
+        await h.b.update("trunk/3/op", "on")
+        await asyncio.sleep(60)
+
+    real = h.link._echo
+
+    async def echo(key: str, p: str) -> None:           # nothing heard while she is away
+        if key.endswith("/listen/set") and p != "0" and not back.is_set():
+            await asyncio.sleep(D)
+            await h.b.update(key.removesuffix("/set"), "listening")
+            return
+        await real(key, p)
+    h.link._echo = echo
+
+    task = asyncio.create_task(h.run(outside_to_station, op, 3))
+    for _ in range(250):                                # until the request plays
+        if ("trunk/3/play/set", "t.1") in h.link.sent:
+            break
+        await asyncio.sleep(D)
+    task.cancel()
+    await asyncio.gather(task, return_exceptions=True)
+    played = [v for k, v in h.link.sent if k == "trunk/3/play/set"]
+    assert "t.1" in played and "nudge.1" not in played, f"the request, no nudge: {played}"
+    assert any("waits for the operator" in e for e in h.events), h.events
+    assert any("the operator is back" in e for e in h.events), h.events
+
+
+async def test_a_trunk_on_hold_and_the_cord_pulled(monkeypatch):
+    """On hold, then the front cord out of the trunk: hung up on (§3.5)"""
+    monkeypatch.setattr(flows, "ON_HOLD", D * 100)
+    monkeypatch.setattr(flows, "HANG_UP_AFTER", D * 10)
+    h = Harness(scene(Shape.OUTSIDE_TO_STATION, from_line="pizza", from_station=None,
+                      to_line="room214", to_station=2))
+
+    async def op(h: Harness) -> None:
+        await answers(h, "trunk/3")
+        await asyncio.sleep(D)
+        await h.b.update("trunk/3/op", "off")
+        await asyncio.sleep(D * 10)
+        await h.b.update("trunk/3/seize", "off")
+        await asyncio.sleep(60)
+
+    t0 = asyncio.get_running_loop().time()
+    r = await h.run(outside_to_station, op, 3)
+    assert not r.ok and r.reason == Reason.HUNG_UP, f"hung up on: {r.reason!r}"
+    assert asyncio.get_running_loop().time() - t0 < D * 60, "at the grace, not at the end of the hold"
 
 
 async def test_she_plugs_into_a_trunk_and_pulls_out_before_the_key(monkeypatch):

@@ -51,6 +51,9 @@ from .tutor import REPEAT, REPEATS, Tutor
 # dialled a wrong number for it.
 ABANDON = 30.0
 ABANDON_MISDIALLED = 5.0
+# §3.3: a caller she leaves before its request, or before her reply to it,
+# is on hold, and waits ON_HOLD for her to come back.
+ON_HOLD = 60.0
 # §3.5: back after HELD or more, the caller asks whether she is there first.
 HELD = 10.0
 # §3.5: a trunk taken and not dialled for DIAL_FIRST gets reorder, outside
@@ -1139,42 +1142,39 @@ async def to_operator(ctx: Ctx, trunk: int | None = None) -> Outcome:
 async def _waits_for_her(ctx: Ctx, caller: str, trunk: int | None,
                          before: str = "a reply") -> bool:
     """§3.3: she has left a caller before its request was heard, or a
-    caller to the operator before answering it (`before` says which).
+    caller to the operator before answering it (`before` says which): on
+    hold.
 
-    From a room the station is still off-hook, so its lamp lights again; the
-    caller waits ABANDON for her to come back on its line - in tutor pacing,
-    for as long as it takes - and then asks whether she is there, the
-    `nudge` reaction, and the call goes on where it was. Returns False if she
-    does not come back, or for a caller on a trunk, which has nothing to
-    light: the call is then cut off.
+    From a room the station is still off-hook, so its lamp lights again if
+    the cord is out; on a trunk the front cord stays in, and seize says so.
+    The caller waits ON_HOLD for her to come back on its line - in tutor
+    pacing, for as long as it takes - and says nothing: the call goes on
+    where it was, with her speaking first, and "Hello? Operator?" only if
+    she does not (§6.2). Returns False if she does not come back, or the
+    trunk's front cord comes out for HANG_UP_AFTER: she has hung up on it.
     """
-    if trunk is not None:
+    seize = f"{caller}/seize"
+    if trunk is not None and not ctx.b.on(seize) and not await _cord_back(ctx, caller):
         return False
     ctx.say_event(f"{caller}: left before {before}; waits for the operator")
     back = lambda b: b.on(f"{caller}/op")
-    while True:
-        until = time.time() + ABANDON
-        while not back(ctx.b):
-            left = until - time.time()
-            if left <= 0:
-                if _tutoring(ctx) is not None:          # nobody hangs up (§7)
-                    until = time.time() + ABANDON
-                    continue
-                return False
-            try:
-                await ctx.b.wait_until(back, min(left, 1.0))
-            except TimeoutError:
-                pass
-        nudge = ctx.reaction("nudge", ctx.scene.caller_voice)
+    until = time.time() + ON_HOLD
+    while not back(ctx.b):
+        if trunk is not None and not ctx.b.on(seize) and not await _cord_back(ctx, caller):
+            return False
+        left = until - time.time()
+        if left <= 0:
+            if _tutoring(ctx) is not None:              # nobody hangs up (§7)
+                until = time.time() + ON_HOLD
+                continue
+            return False
         try:
-            await asyncio.sleep(BACK_PAUSE)
-            if nudge is not None:
-                await say(ctx.b, ctx.hw, caller, nudge.name, nudge.seconds,
-                          abort_if=_gone(caller))
-            ctx.say_event(f"{caller}: asks if the operator is there")
-            return True
-        except Abandoned:
-            continue                                    # she left again
+            await ctx.b.wait_until(lambda b: back(b) or (trunk is not None and not b.on(seize)),
+                                   min(left, 1.0))
+        except TimeoutError:
+            pass
+    ctx.say_event(f"{caller}: the operator is back")
+    return True
 
 FLOWS = {
     Shape.STATION_TO_STATION: station_to_station,
