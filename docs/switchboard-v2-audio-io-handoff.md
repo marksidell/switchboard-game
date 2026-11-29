@@ -2,9 +2,9 @@
 
 **Version 2: Replacing the Audio I/O Hardware**
 
-*Rev 3. The changes in each revision are in §9.*
+*Rev 4. The changes in each revision are in §9.*
 
-A proposal for a second version of the game's audio hardware: a converter board of our own in place of the Ferrofish A32, driven by an FPGA, first through the existing RME Digiface and later perhaps without it. It began in a design discussion on 2026-11-29 in a session that did not have the project's documents; Rev 2 checked it against them, and Rev 3 moves the codecs off the line boards and works out the cabling and the analog front end. Nothing here has been built or tested. Items marked UNVERIFIED are from recollection, not from a datasheet or a measurement, and need checking before any schematic work.
+A proposal for a second version of the game's audio hardware: a converter board of our own in place of the Ferrofish A32, driven by an FPGA, first through the existing RME Digiface and later perhaps without it. It began in a design discussion on 2026-11-29 in a session that did not have the project's documents; Rev 2 checked it against them, Rev 3 moves the codecs off the line boards and works out the cabling and the analog front end, and Rev 4 puts in the codec's datasheet figures. Nothing here has been built or tested. Items marked UNVERIFIED are from recollection, not from a datasheet or a measurement, and need checking before any schematic work. The AK4619VN figures are from its datasheet, AKM 200900082-E-00 of 2021/06, read from a third-party copy (§References); check them against AKM's own before the schematic.
 
 # 1. Why This Came Up
 
@@ -79,25 +79,35 @@ pair (sec.) ══┤
 
 **Receive, the pair to the ADC.**
 
-1. **Bias.** The secondary floats, which suits a differential input; each input still needs a resistor to the codec's mid-rail reference (VCOM) to sit in range. No ground connection is needed.
-2. **Protection.** In the ring overlap the secondary sees about 3V RMS (`station_circuit.md` §7.1), about ±4.5V peak, against a codec on 3.3V, and ring transients can be faster and larger. The 1kΩ series resistors help; add clamp diodes to the rails on each input, or a low-capacitance TVS.
+1. **Input.** The AK4619's ADC inputs are differential (IN1P/IN1N to IN4P/IN4N), 25kΩ typical, 17kΩ minimum, with a full scale of 2.83Vpp, about +2.2dBu, proportional to AVDD (0.858 × AVDD). The table gives it as "±2.83Vpp" for the differential input: read the application circuit to settle whether that is per pin or across the pair. The secondary floats, which suits a differential input. Bias the inputs as the datasheet's application circuit does, probably by coupling capacitors to internally biased inputs; not from VCOM, which the datasheet says must not be loaded. No ground connection is needed.
+2. **Protection.** The analog inputs' absolute maximum is AVDD + 0.3V. In the ring overlap the secondary sees about 3V RMS (`station_circuit.md` §7.1), about ±4.5V peak, and ring transients can be faster and larger. So clamps are needed: the 1kΩ series resistors and clamp diodes to the rails on each input, or a low-capacitance TVS.
 3. **Filtering.** A small RC — the 1kΩ and a few nF — for RF and the codec's sampling images. The codec's digital decimation filter does the real anti-aliasing at 48kHz, so this part is easy.
-4. **Level.** With no hybrid, each ADC hears its own transmit at full strength. Set the ADC's full scale at or above the DAC's level at the secondary, or the ADC clips on its own pilot and tone.
+4. **Level.** With no hybrid, each ADC hears its own transmit at full strength. Set the ADC's full scale at or above the DAC's level at the secondary, or the ADC clips on its own pilot and tone. The AK4619 has a gain amplifier ahead of each ADC, −6 to +27dB in 3dB steps, set per channel by register: an input trim in the chip that does on the receive side what the A32's switchable references did. At −6dB the full scale is about +8dBu.
 
 **Transmit, the DAC to the pair. The hard direction.**
 
-1. **Drive.** The DAC sees 2kΩ in series with the line reflected through the transformer, about 2.6kΩ in all. Codec DAC outputs are usually specified for 5–10kΩ or more (the AK4619's figure is UNVERIFIED), so each channel needs an op-amp driver, a dual op-amp or a differential driver: 32 of them.
-2. **Level.** The tap channel must put about +1.6dBu, 0.93V RMS, on the pair for the operator tone (`station_circuit.md` §7.9.3). The A32 does it at its +20dBu reference with 18dB of headroom. A codec's full scale is probably near 1V RMS differential (UNVERIFIED), which leaves none. So the driver needs gain, 12–18dB on the tap strip at least, and supply to swing it: a 5V rail-to-rail differential driver reaches about +12dBu. Every other channel carries only −40dBFS pilots and speech, so one gain for all and a higher one on the tap's channel, a stuffing option as the tap is on its own board, would do.
+1. **Drive.** The AK4619's DAC outputs are single-ended (AOUT1L to AOUT2R), with a minimum AC load of 10kΩ and at most 30pF. The pair wants a balanced drive into about 2.6kΩ: 2kΩ in series with the line reflected through the transformer. So each channel needs a single-ended-to-differential driver, a dual op-amp or a fully differential amplifier: 32 of them.
+2. **Level.** The DAC's full scale is 2.83Vpp, 1.0V RMS, about +2.2dBu, proportional to AVDD (0.858 × AVDD). A unity-gain single-to-differential driver doubles it, +6dB, to about +8dBu. The tap channel must put about +1.6dBu, 0.93V RMS, on the pair for the operator tone (`station_circuit.md` §7.9.3); the A32 does it at its +20dBu reference with 18dB of headroom, and +8dBu leaves 6.6dB, too little for a continuous tone. A 5V rail-to-rail differential driver swings about +12dBu, so: one gain for every channel, +6dB, and about +10dB more on the tap's channel, a stuffing option as the tap is on its own board, for a full scale near +12dBu there. The other channels' pilots come out about 4dB hotter than through the A32 at its +4dBu reference, which `sbaudio`'s pilot level trims.
 3. **DC blocking.** No DC may flow in the secondary, or it biases the core. A single-supply driver sits at mid-rail, and any offset between its two sides pushes current through a winding of a few tens of ohms. Use a coupling capacitor in each leg, or a differential driver with a servoed offset.
 4. **Muting.** At power-up, power-down and on loss of the optical link, the outputs must stay quiet. Otherwise every line gets a thump, which the operator hears in the headset and the audience hears through the loudspeaker. Use the codec's soft mute, with the FPGA holding the DACs muted until the clocks are stable.
 
 ## 5.4 Codecs and Their Control
 
-- Eight AKM AK4619VN (each a 4-channel ADC and a 4-channel DAC, TDM support, 8–192kHz, clock slave only, I²C or SPI control, 3.3V analog supply, 32-pin QFN). A few dollars each at DigiKey.
+- Eight AKM AK4619VN, each a 4-channel 24-bit ADC with per-channel gain and a 4-channel 32-bit DAC, 8–192kHz, clock slave only, 32-pin QFN, a few dollars each at DigiKey. At 48kHz: ADC dynamic range 106dB and S/(N+D) 95dB typical, differential input; DAC dynamic range 108dB and S/(N+D) 91dB; interchannel isolation 105–110dB. All comfortably better than the −103dBFS floor and 74.6dB pilot-to-noise the detector was built on (§3).
+- **Supplies.** AVDD, analog, 3.0–3.6V, 3.3V typical, about 20mA. TVDD, the digital interface and the input to an internal LDO, 1.7–3.6V, so 3.3V or 1.8V to match the FPGA's I/O bank, about 10mA. The LDO makes the 1.2V core itself and needs only its capacitor. The power-up order of AVDD and TVDD does not matter; PDN is held low until both are up. VCOM is an output at AVDD/2 and must not be loaded.
 - Run them in TDM mode: each codec carries its four channels on one data pin in each direction.
 - The Tiliqua and eurorack-pmod open hardware projects use the AK4619VN with an FPGA and have public gateware: a reference for register setup and the serial interface.
-- **Control from the FPGA.** With every codec on one board, the FPGA configures them itself, over SPI with a chip select each if the AK4619's SPI mode is as remembered (UNVERIFIED), which avoids the two-address I²C limit entirely; or over two I²C buses. It holds the codecs in reset until their supplies and clocks are up. If a codec's configuration can be read back, the FPGA can check one register now and then and reconfigure on a mismatch, as the firmware does for the expanders (`control.md` §6.4).
-- **Gain per channel.** The A32's switchable reference has no counterpart here. Fix the analog gains on the board (§5.3) and leave the rest to `sbaudio`'s digital gain.
+- **Control from the FPGA.** The AK4619 takes I²C at up to 400kHz or SPI at up to 7MHz; its CAD/CSN pin is the I²C address bit in one mode and the SPI chip select in the other. With every codec on one board, the FPGA configures them itself over SPI with a chip select each, which avoids the I²C address limit entirely. The I²C address is 0010000 in the datasheet's text, with CAD giving a second (0x10 and 0x11, to confirm), clear of the MCP23017s at 0x20–0x23. It holds the codecs in reset until their supplies and clocks are up. If a codec's configuration can be read back, the FPGA can check one register now and then and reconfigure on a mismatch, as the firmware does for the expanders (`control.md` §6.4).
+- **Gain per channel.** On the receive side the codec's input gain amplifier, −6 to +27dB, set at configuration. On the transmit side there is no counterpart to the A32's switchable reference: the driver gains are fixed on the board (§5.3), and the rest is `sbaudio`'s digital gain.
+- **TDM.** TDM128 and TDM256 modes; TDM128 at 48kHz carries four 32-bit slots on one data pin per direction at a 6.144MHz BCLK.
+
+## 5.4.1 The Converter Board's Supplies
+
+- 5V for the 32 output drivers;
+- a clean, low-noise 3.3V for the codecs' AVDD, regulated on the board apart from the digital supplies;
+- 3.3V or 1.8V for the codecs' TVDD and the FPGA's I/O bank that talks to them;
+- the FPGA's own core and auxiliary supplies;
+- in stage 1, the TOSLINK modules' supply, usually 3.3V or 5V.
 
 ## 5.5 The FPGA, and the Stages
 
@@ -137,7 +147,7 @@ Rev 1 and Rev 2's design, set aside at Rev 3 (§5.1), kept here in brief in case
 - An FPGA hub board, the clock master, bussing MCLK, BCLK and LRCK across the four boards from one buffered, series-terminated driver (about 33Ω at the source), with two SDIN and two SDOUT lines per board: 3 shared clocks and 16 data lines on a 40-pin ribbon with interleaved grounds. The station boards select their data lines with solder jumpers set to match their address straps; the trunk board is wired to the fourth set. Round-trip delay is negligible against the 163ns bit period, so capture data needs no return clock.
 - Schmitt-trigger receivers for the clocks on each board, clock traces away from the relays and ring, and an RC on the codecs' reset.
 - The ribbon's grounds must carry no supply current, against the star-wired supply (§5.1).
-- Codec control from the ESP32 over the existing I²C bus, a firmware change: an I²C switch per board (TCA9543A a candidate, UNVERIFIED, at 0x70–0x73, clear of the expanders at 0x20–0x23), since the AK4619 has only two I²C addresses (UNVERIFIED). Codec reset cannot come from the MCP23017s, every pin of which is used (§2). The firmware would read back one codec register per poll cycle and reconfigure on a mismatch.
+- Codec control from the ESP32 over the existing I²C bus, a firmware change: an I²C switch per board (TCA9543A a candidate, UNVERIFIED, at 0x70–0x73, clear of the expanders at 0x20–0x23), since the AK4619 has one address pin and so two I²C addresses (§5.4). Codec reset cannot come from the MCP23017s, every pin of which is used (§2). The firmware would read back one codec register per poll cycle and reconfigure on a mismatch.
 
 # 6. Is It Worth It
 
@@ -146,7 +156,7 @@ On cost alone, no: the A32 and the Digiface are owned, and the game is not for s
 # 7. Open Questions
 
 1. Can the Digiface USB be set to sync to an ADAT input from Ubuntu? There is no TotalMix on Linux (`audio.md` §4). If the setting cannot be made, or kept, the FPGA must recover the Digiface's clock, which is harder. Find out which unit is the clock master today: if it is the A32, the Digiface already syncs to ADAT and stage 1 needs nothing new.
-2. The AK4619 datasheet: full-scale input and output levels; the minimum DAC load; differential or single-ended I/O; SPI control and read-back; TDM slot format and BCLK rate in TDM mode; MCLK requirements; I²C addresses. These decide how much of §5.3 is needed.
+2. The AK4619 datasheet, from AKM itself: whether the "±2.83Vpp" differential input full scale is per pin or across the pair; the input bias and coupling of the application circuit; the second I²C address; register read-back over SPI; TDM slot order and MCLK requirements. Rev 4 settled the rest (§5.3, §5.4).
 3. The ring-overlap and ring-transient voltages actually reaching a secondary, measured, for the clamps of §5.3.
 4. Crosstalk and ring clicks through Cat5 (§5.2), measured on one cable before committing to it.
 5. What happens on loss of the optical link: the DACs muted (§5.3).
@@ -162,6 +172,7 @@ On cost alone, no: the A32 and the Digiface are owned, and the game is not for s
 **References**
 
 - AK4619VN product brief: https://mouser.com/datasheet/2/1431/Asahi_ak4619vn_Product_Brief-3476019.pdf
+- AK4619VN datasheet, AKM 200900082-E-00 (2021/06), a third-party copy: https://allelcoelec.pt/datasheets.57/AK4619VN.pdf
 - Tiliqua (AK4619 + ECP5, open hardware): https://github.com/apfaudio/tiliqua
 - eurorack-pmod (AK4619 gateware): https://github.com/schnommus/eurorack-pmod
 - OpenCores ADAT feed-forward receiver (FPGA proven, 682 LEs): https://opencores.org/projects/adat_optical_feed_forward_receiver
@@ -174,6 +185,10 @@ On cost alone, no: the A32 and the Digiface are owned, and the game is not for s
 - Coolaudio V1402 datasheet (ADAT decoder, fallback): https://www.coolaudio.com/docs/COOLAUDIO_V1402_DATASHEET.pdf
 
 # 9. Revision History
+
+## 9.4 Changes in Rev 4
+
+— The AK4619VN's datasheet figures, Mark's request, 2026-11-29, from a third-party copy of AKM 200900082-E-00 (2021/06): supplies (AVDD 3.0–3.6V, TVDD 1.7–3.6V, an internal 1.2V LDO, VCOM not to be loaded); ADC inputs differential, 25kΩ, 2.83Vpp full scale, a −6 to +27dB gain amplifier per channel, absolute maximum AVDD + 0.3V; DAC outputs single-ended, 2.83Vpp, about +2.2dBu, 10kΩ minimum load; I²C or SPI on one pin, TDM128 and TDM256; dynamic range and isolation. The transmit driver is single-to-differential, +6dB for every channel and about +16dB on the tap's, and the receive trim is the codec's own gain amplifier (§5.3, §5.4). The converter board's supplies (§5.4.1). The UNVERIFIED marks these settle are gone.
 
 ## 9.3 Changes in Rev 3
 
