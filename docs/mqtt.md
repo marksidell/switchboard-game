@@ -2,7 +2,7 @@
 
 **MQTT Design**
 
-*Rev 52. The changes in each revision are in §12.*
+*Rev 53. The changes in each revision are in §12.*
 
 # 1. Overview
 
@@ -114,7 +114,7 @@ Below the prefix:
 
 - `station/<n>/…`, n = 1–22 and 24, and `trunk/<n>/…`, n = 1–8 — per-circuit topics, whichever client publishes or consumes them. Station board 3's strip 7 is the operator tap (station §7.9.6) — no relay, no ring detector, no pilot of its own — and has no topics. Strip 8 is station 24, a real telephone (control.md §7.4); it was the audience monitor output until then. n is the circuit's own number, not the 1–32 comb slot of station §8.3, which exists so one formula maps a circuit to its FFT bin and is internal to the audio program's detector.
 - `audio/…` — the audio program's non-circuit state and commands: the loudspeaker monitor and its source, the test tone per output channel, the tap's own-tone check. Channel numbers under `audio/test/` are 1–34 output channels as the documents number them (audio.md §2), not circuits.
-- `game/…` — the game program's own state, and the page's commands to it: the run state, pacing, tallies, call slots and log. Call slot numbers under `game/call/` are 1–8 and are not circuits.
+- `game/…` — the game program's own state, and the page's commands to it: the run state, pacing, tallies, call slots and log. Call slot numbers under `game/call/` are 1–32 and are not circuits.
 - `board/station/<n>/…`, n = 1–30, and `board/trunk/<n>/…`, n = 1–10 — the switchboard's own jacks, numbered as on the board. They are not circuits. A jack carries at most one circuit, named in its `circuit` topic.
 - `ctl/…` — system-level control and liveness.
 - `host/…` — facts about the host itself that the page shows, from netcheck rather than the game program: its public address and the public trunk (§6.3).
@@ -234,14 +234,15 @@ Published by the game program for the page, the deck and the play log. All retai
 | `sbgame/game/started` | integer | yes | Calls started this game. Goes up by one when `next/set` starts a call. |
 | `sbgame/game/success` | integer | yes | Calls that ran to their scripted end this game. |
 | `sbgame/game/fail` | integer | yes | Calls that failed this game. |
-| `sbgame/game/call/<1-8>/number` | integer, or `""` | yes | The call number in this slot. |
-| `sbgame/game/call/<1-8>/scene` | scene id, or `""` | yes | The scene in this slot; empty when the slot is free. |
-| `sbgame/game/call/<1-8>/from`, `…/to` | line name, or `""` | yes | The calling and called lines from script.yml. `to` is empty for a call to the operator. |
-| `sbgame/game/call/<1-8>/trunk` | circuit id, or `""` | yes | The trunk carrying the call, once known. |
-| `sbgame/game/call/<1-8>/stage` | stage name, or `""` | yes | `signalling`, `request`, `routing`, `dialling`, `ringing`, `busy`, `talking` or `operator` (game_control.md §3.2). |
-| `sbgame/game/call/<1-8>/since` | host Unix time in seconds, or `""` | yes | When the stage began. |
-| `sbgame/game/call/<1-8>/deadline` | host Unix time in seconds, or `""` | yes | When the stage times out; empty if it does not. |
-| `sbgame/game/call/<1-8>/digits` | digits, or `""` | yes | Digits dialled so far on an outgoing call. |
+| `sbgame/game/won` | `"on"` or `""` | yes | The game stopped because it was won (game_control.md §6.5): `"on"` from that stop until the next start. |
+| `sbgame/game/call/<1-32>/number` | integer, or `""` | yes | The call number in this slot. |
+| `sbgame/game/call/<1-32>/scene` | scene id, or `""` | yes | The scene in this slot; empty when the slot is free. |
+| `sbgame/game/call/<1-32>/from`, `…/to` | line name, or `""` | yes | The calling and called lines from script.yml. `to` is empty for a call to the operator. |
+| `sbgame/game/call/<1-32>/trunk` | circuit id, or `""` | yes | The trunk carrying the call, once known. |
+| `sbgame/game/call/<1-32>/stage` | stage name, or `""` | yes | `signalling`, `request`, `routing`, `dialling`, `ringing`, `busy`, `talking` or `operator` (game_control.md §3.2). |
+| `sbgame/game/call/<1-32>/since` | host Unix time in seconds, or `""` | yes | When the stage began. |
+| `sbgame/game/call/<1-32>/deadline` | host Unix time in seconds, or `""` | yes | When the stage times out; empty if it does not. |
+| `sbgame/game/call/<1-32>/digits` | digits, or `""` | yes | Digits dialled so far on an outgoing call. |
 | `sbgame/game/scenes` | scene ids, one per line | yes | The scenes that can be chosen as the next one: active, without `after:`, and within the circuits fitted (game_control.md §6.4). Published at start. |
 | `sbgame/game/sweep` | `"trunks"`, `"stations"` or `""` | yes | The board sweep running, `""` when none is. Echoes `sweep/set` (game_control.md §11.5). |
 | `sbgame/game/queue` | scene id, or `""` | yes | The chosen next scene, until it is dealt, cleared or the game stops. Echoes `queue/set`. |
@@ -492,6 +493,12 @@ Recorded so the reasoning survives the move from the circuit documents, whose ch
 - Moving past Mosquitto 2.x: what it means for this system is the `per_listener_settings` and password-file defaults. The WebSockets listener carries MQTT alone, which is not marked for removal.
 
 # 12. Revision History
+
+## 12.53 Changes in Rev 53
+
+— The game won (game_control.md Rev 129, §6.5), Mark's idea, 2026-11-29: `game/won`, retained, `"on"` from a game stopped by winning until the next start, for the Stream Deck's "Congratulations!". The call slots under `game/call/` go from 1–8 to 1–32, so a scenario can light the whole board.
+
+— Code consequence, for Claude Code: game.py publishes `game/won`; `N_SLOTS` 32 in calls.py; the page and the Stream Deck read 32 slots.
 
 ## 12.52 Changes in Rev 52
 

@@ -1,7 +1,9 @@
 """Calls in progress, their stages, and the tallies (game_control.md §4, §3.2).
 
-Eight slots, because the page shows eight and a ninth call is not started.
-Each slot is a handful of retained topics under `game/call/<1-8>/`, and this
+Thirty-two slots, one for every circuit a call can ring in on, so the
+deck's-end scenario can light the whole board (§6.5); a call beyond them is
+not started. Each slot is a handful of retained topics under
+`game/call/<1-32>/`, and this
 module owns the order they are published in, which the specification is
 particular about for reasons that only show up on the page:
 
@@ -19,7 +21,7 @@ from __future__ import annotations
 import time
 from dataclasses import dataclass
 
-N_SLOTS = 8
+N_SLOTS = 32
 
 
 class Stage:

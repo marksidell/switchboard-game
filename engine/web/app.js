@@ -661,7 +661,7 @@ document.addEventListener('keydown', (e) => {
 // ---- calls, health, log ----------------------------------------------------
 
 function* occupiedSlots() {
-  for (let s = 1; s <= 8; s++) if (get(`game/call/${s}/scene`)) yield s;
+  for (let s = 1; s <= 32; s++) if (get(`game/call/${s}/scene`)) yield s;
 }
 
 function renderCalls() {

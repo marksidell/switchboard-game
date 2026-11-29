@@ -12361,6 +12361,209 @@
     "text_sha": "03c61c1a0887388b",
     "voice_sha": "16619c235a8d72ff"
   },
+  "winner-albright.1": {
+    "model": "Qwen/Qwen3-TTS-12Hz-1.7B-Base",
+    "seed": 1950,
+    "speaker": "albright",
+    "text_sha": "c38b35e95df70b55",
+    "voice_sha": "e92994696ef162d0"
+  },
+  "winner-beaumont.1": {
+    "model": "Qwen/Qwen3-TTS-12Hz-1.7B-Base",
+    "seed": 1950,
+    "speaker": "beaumont",
+    "text_sha": "3e3b4210c1840a0e",
+    "voice_sha": "c2d92a0fe0febf55"
+  },
+  "winner-bellcaptain.1": {
+    "model": "Qwen/Qwen3-TTS-12Hz-1.7B-Base",
+    "seed": 1950,
+    "speaker": "bellcaptain",
+    "text_sha": "9f7d5507d56517b1",
+    "voice_sha": "fca126ddb00be043"
+  },
+  "winner-canlis.1": {
+    "model": "Qwen/Qwen3-TTS-12Hz-1.7B-Base",
+    "seed": 1950,
+    "speaker": "maitre_d",
+    "text_sha": "f091961fa541a84f",
+    "voice_sha": "73096e23c057f5e5"
+  },
+  "winner-concierge.1": {
+    "model": "Qwen/Qwen3-TTS-12Hz-1.7B-Base",
+    "seed": 1950,
+    "speaker": "concierge",
+    "text_sha": "6fe45bea95a5289b",
+    "voice_sha": "eed64d0e55970166"
+  },
+  "winner-crane.1": {
+    "model": "Qwen/Qwen3-TTS-12Hz-1.7B-Base",
+    "seed": 1950,
+    "speaker": "crane",
+    "text_sha": "e3e0a2fec2df9df6",
+    "voice_sha": "0de8f6ca1a8afb2f"
+  },
+  "winner-dobbs.1": {
+    "model": "Qwen/Qwen3-TTS-12Hz-1.7B-Base",
+    "seed": 1950,
+    "speaker": "dobbs",
+    "text_sha": "b3edc68de82adffa",
+    "voice_sha": "58c7e54e3905abd0"
+  },
+  "winner-finch.1": {
+    "model": "Qwen/Qwen3-TTS-12Hz-1.7B-Base",
+    "seed": 1950,
+    "speaker": "finch",
+    "text_sha": "6fcc6fda137f15a2",
+    "voice_sha": "70a782614f26cdb1"
+  },
+  "winner-florist.1": {
+    "model": "Qwen/Qwen3-TTS-12Hz-1.7B-Base",
+    "seed": 1950,
+    "speaker": "florist",
+    "text_sha": "c3f048a2f5bd69ca",
+    "voice_sha": "6e832f0610984adb"
+  },
+  "winner-hale.1": {
+    "model": "Qwen/Qwen3-TTS-12Hz-1.7B-Base",
+    "seed": 1950,
+    "speaker": "hale",
+    "text_sha": "49c2ce529f5edbfe",
+    "voice_sha": "b27d27d5a98678fa"
+  },
+  "winner-hollis.1": {
+    "model": "Qwen/Qwen3-TTS-12Hz-1.7B-Base",
+    "seed": 1950,
+    "speaker": "hollis",
+    "text_sha": "5bf718a0f9c3efa9",
+    "voice_sha": "8e9f0d0d026986dd"
+  },
+  "winner-housekeeping.1": {
+    "model": "Qwen/Qwen3-TTS-12Hz-1.7B-Base",
+    "seed": 1950,
+    "speaker": "housekeeper",
+    "text_sha": "9a4b1f030fa3eada",
+    "voice_sha": "4728e91795e03cf6"
+  },
+  "winner-lindqvist.1": {
+    "model": "Qwen/Qwen3-TTS-12Hz-1.7B-Base",
+    "seed": 1950,
+    "speaker": "lindqvist",
+    "text_sha": "a3f907647ef9267c",
+    "voice_sha": "618937de1a22a50a"
+  },
+  "winner-lobby.1": {
+    "model": "Qwen/Qwen3-TTS-12Hz-1.7B-Base",
+    "seed": 1950,
+    "speaker": "elevator_operator",
+    "text_sha": "ce7d39e2388dce5d",
+    "voice_sha": "f61434ce95713fe4"
+  },
+  "winner-martha.1": {
+    "model": "Qwen/Qwen3-TTS-12Hz-1.7B-Base",
+    "seed": 1950,
+    "speaker": "martha",
+    "text_sha": "ceb4c1e67a4efe13",
+    "voice_sha": "836ad4fb56ab66c9"
+  },
+  "winner-marysmith.1": {
+    "model": "Qwen/Qwen3-TTS-12Hz-1.7B-Base",
+    "seed": 1950,
+    "speaker": "marysmith",
+    "text_sha": "5bd759be038a59bf",
+    "voice_sha": "f71a6d34c480a1f5"
+  },
+  "winner-pemberton.1": {
+    "model": "Qwen/Qwen3-TTS-12Hz-1.7B-Base",
+    "seed": 1950,
+    "speaker": "pemberton",
+    "text_sha": "9f606250f83af95c",
+    "voice_sha": "c0d65bbbe2a1933e"
+  },
+  "winner-pharmacy.1": {
+    "model": "Qwen/Qwen3-TTS-12Hz-1.7B-Base",
+    "seed": 1950,
+    "speaker": "pharmacist",
+    "text_sha": "86faf91cf6f110eb",
+    "voice_sha": "d4a94626f552e8e7"
+  },
+  "winner-pigalle.1": {
+    "model": "Qwen/Qwen3-TTS-12Hz-1.7B-Base",
+    "seed": 1950,
+    "speaker": "pigalle",
+    "text_sha": "da29da213371d6a2",
+    "voice_sha": "34ca4483ffc88929"
+  },
+  "winner-pike.1": {
+    "model": "Qwen/Qwen3-TTS-12Hz-1.7B-Base",
+    "seed": 1950,
+    "speaker": "pike",
+    "text_sha": "67cc10c70e3bb92a",
+    "voice_sha": "a8807f00109b66da"
+  },
+  "winner-pizza.1": {
+    "model": "Qwen/Qwen3-TTS-12Hz-1.7B-Base",
+    "seed": 1950,
+    "speaker": "pizza_man",
+    "text_sha": "f175a5eec1144f37",
+    "voice_sha": "8b714d667abe2292"
+  },
+  "winner-rays.1": {
+    "model": "Qwen/Qwen3-TTS-12Hz-1.7B-Base",
+    "seed": 1950,
+    "speaker": "rays_host",
+    "text_sha": "3706669bbb968b50",
+    "voice_sha": "7cfa8f2cd159b1c3"
+  },
+  "winner-restaurant.1": {
+    "model": "Qwen/Qwen3-TTS-12Hz-1.7B-Base",
+    "seed": 1950,
+    "speaker": "hostess",
+    "text_sha": "05299fd26f7f0b23",
+    "voice_sha": "9ff435b333e39d41"
+  },
+  "winner-roomservice.1": {
+    "model": "Qwen/Qwen3-TTS-12Hz-1.7B-Base",
+    "seed": 1950,
+    "speaker": "waiter",
+    "text_sha": "4890f6add571bd0e",
+    "voice_sha": "ef07bd57df8eed9f"
+  },
+  "winner-taxi.1": {
+    "model": "Qwen/Qwen3-TTS-12Hz-1.7B-Base",
+    "seed": 1950,
+    "speaker": "dispatcher",
+    "text_sha": "7a0bebb10522f1d8",
+    "voice_sha": "e5d3da4c299a36de"
+  },
+  "winner-thornhill.1": {
+    "model": "Qwen/Qwen3-TTS-12Hz-1.7B-Base",
+    "seed": 1950,
+    "speaker": "thornhill",
+    "text_sha": "8d8be12cd6296543",
+    "voice_sha": "599242c8b5a9d37f"
+  },
+  "winner-valet.1": {
+    "model": "Qwen/Qwen3-TTS-12Hz-1.7B-Base",
+    "seed": 1950,
+    "speaker": "valet",
+    "text_sha": "4424cfc093ea909c",
+    "voice_sha": "998d77d4a381a2bc"
+  },
+  "winner-vance.1": {
+    "model": "Qwen/Qwen3-TTS-12Hz-1.7B-Base",
+    "seed": 1950,
+    "speaker": "vance",
+    "text_sha": "955c4387d346c5e0",
+    "voice_sha": "d83bd039a976148b"
+  },
+  "winner.1": {
+    "model": "Qwen/Qwen3-TTS-12Hz-1.7B-Base",
+    "seed": 1950,
+    "speaker": "desk_clerk",
+    "text_sha": "7df20d79fd48674c",
+    "voice_sha": "2a891ba79a329173"
+  },
   "wrong.admirer": {
     "model": "Qwen/Qwen3-TTS-12Hz-1.7B-Base",
     "seed": 1950,

@@ -12,11 +12,13 @@ game will actually run.
 
 import asyncio
 import dataclasses as dc
+import random
 import re
 import sqlite3
 
 import pytest
 
+import sbgame.calls as calls_mod
 import sbgame.game as game_mod
 from sbgame import sweep
 from sbgame.board import Change
@@ -49,7 +51,8 @@ def install_chain(g, live: int | None = None):
     scenes from three rooms with no person in common, put in place of them.
     Returns those scenes and the chain."""
     ops = [sc for sc in g.gs.scenes.values()
-           if sc.shape == "to_operator" and sc.from_station is not None and not sc.after]
+           if sc.shape == "to_operator" and sc.from_station is not None and not sc.after
+           and not sc.starts_scenario]
     picked, rooms = [], set()
     for sc in ops:
         if sc.from_line not in rooms and not (set(g.gs.people[sc.id]) - {""}) & {
@@ -871,8 +874,9 @@ async def test_scenario_chosen_from_the_page(tmp_path):
     await sess.close()
 
 
-async def test_full_board_concurrent_follower_waits(tmp_path):
+async def test_full_board_concurrent_follower_waits(tmp_path, monkeypatch):
     tmp = tmp_path
+    monkeypatch.setattr(calls_mod, "N_SLOTS", 8)    # a board the deck can fill
     b, link, g, sess = await build_game(tmp, pace="manual")
     install_chain(g)
     await g.start()
@@ -1229,4 +1233,88 @@ async def test_a_caller_hung_up_on_may_call_back(tmp_path, monkeypatch):
             assert "will not call back" in log, log
     assert g.tallies.fail == 2, "each counted as a failure"
     await g.stop("stop")
+    await sess.close()
+
+
+async def test_the_game_won_at_the_decks_end(tmp_path):
+    """§6.5: through the deck with 90% of the calls a success, the deck's-end
+    scenario: free calls, a random order, and the game stops when it is over."""
+    tmp = tmp_path
+    b, link, g, sess = await build_game(tmp, pace="manual")
+    w = g.gs.scenes["winner"]
+    chain = g.gs.chain("winner")
+    assert w.after_deck == 90 and w.shuffle and w.id not in g.gs.deck_scenes(), "winner, from the script"
+    assert len(chain) == 28 and all(g.gs.is_free(s.id) for s in [w, *chain]), "28 follow it, all free"
+    assert not g.gs.is_free("panic"), "the panic counts"
+
+    ops, mine = install_chain(g)
+    mine[0] = dc.replace(mine[0], after_handled=None, after_deck=90, shuffle=True)
+    g.gs.scenes["p0"] = mine[0]
+    del g.gs.scenes["winner"]                # only the test's scenario
+    await g.start()
+    g._scenarios_dealt.add("panic")         # played already
+
+    # Short of 90%: at the deck's end the deck reshuffles as ever.
+    g.deck._cards = []
+    g.tallies.success, g.tallies.fail = 8, 2
+    await g._start_call()
+    await asyncio.sleep(D)                  # the call under way
+    first = next(iter(g.slots)).scene
+    assert first != "p0", f"not dealt at 80%: {first}"
+    # The deck done again, with a call still on the board: nothing is dealt.
+    g.deck._cards = []
+    g.tallies.success, g.tallies.fail = 9, 1
+    await g._start_call()
+    assert [c.scene for c in g.slots] == [first], "waits for the board to clear"
+    assert "the deck is done, waiting for the board to clear" in link.state_v.get("game/log", "")
+    for _ in range(100):
+        if not any(True for _ in g.slots):
+            break
+        for t in list(g._flows.values()):
+            t.cancel()
+        await asyncio.sleep(D)
+    assert not any(True for _ in g.slots), f"the board is clear: {[c.scene for c in g.slots]} {link.state_v.get('game/log')}"
+    g.tallies.success, g.tallies.fail = 9, 1
+    started = g.tallies.started
+    await g._start_call()
+    await asyncio.sleep(D)
+    assert any(c.scene == "p0" for c in g.slots), "dealt at 90%, on a clear board"
+    assert "scenario p0 dealt, the deck done, 9 of 10 calls succeeded (90%)" in link.state_v.get("game/log", "")
+    await asyncio.sleep(D * 15)
+    on = {c.scene for c in g.slots}
+    assert on == {"p0", "p1", "p2"}, f"its followers came: {sorted(on)}"
+    assert g.tallies.started == started, "free: not started in the tallies"
+    for t in list(g._flows.values()):
+        t.cancel()
+    for _ in range(100):
+        if not g.running:
+            break
+        await asyncio.sleep(D)
+    assert (g.tallies.success, g.tallies.fail) == (9, 1), "free: no success or failure"
+    assert not g.running, "the game stopped when the last ended"
+    assert link.state_v.get("game/won") == "on", "the deck is told"
+    assert "game stopped: congratulations" in link.state_v.get("game/log", "")
+    await g.start()
+    assert link.state_v.get("game/won") == "", "cleared at the next start"
+    await g.stop("stop")
+    await sess.close()
+
+
+async def test_a_shuffled_scenario_comes_in_a_random_order(tmp_path):
+    tmp = tmp_path
+    b, link, g, sess = await build_game(tmp, pace="manual")
+    orders = set()
+    for seed in range(6):
+        g._delays = random.Random(seed)
+        got: list[str] = []
+        g._schedule_after = lambda sc: got.append(sc.id)  # only the order drawn
+        g._schedule_concurrent(g.gs.scenes["winner"])
+        order, at = list(got), got[0]
+        nxt = dict(g._chain_next)
+        while at in nxt:
+            at = nxt[at].id
+            order.append(at)
+        assert sorted(order) == sorted(s.id for s in g.gs.chain("winner")), "each once"
+        orders.add(tuple(order))
+    assert len(orders) > 1, "not the script's order every time"
     await sess.close()

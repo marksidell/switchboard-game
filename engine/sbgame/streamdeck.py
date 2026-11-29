@@ -38,6 +38,8 @@ from typing import Protocol
 import aiomqtt
 from PIL import Image, ImageDraw, ImageFont
 
+from .calls import N_SLOTS
+
 log = logging.getLogger("deck")
 
 PREFIX = "sbgame/"
@@ -45,6 +47,7 @@ CLIENT_ID = "sbgame-deck"
 USERNAME = "sbgame-deck"                 # mqtt.md §9
 PASSWORD_FILE = "/etc/sbgame/mqtt-deck.pass"
 
+WON = (232, 190, 72)  # the strip's gold for a game won (§10)
 STALE = 2.5          # s without a heartbeat (§11.2)
 STOP_ARM = 3.0       # Stop's second press (§11.1)
 NEXT_GUARD = 3.0     # Next Call re-enables regardless (§5.1)
@@ -227,7 +230,7 @@ class Panel:
                 and not self.tutor_speaking() and now >= self.repeat_guard_until)
 
     def in_progress(self) -> int:
-        return sum(1 for n in range(1, 9) if self.get(f"game/call/{n}/scene"))
+        return sum(1 for n in range(1, N_SLOTS + 1) if self.get(f"game/call/{n}/scene"))
 
     # -- the bus --
 
@@ -480,6 +483,11 @@ class Panel:
             _wrap(d, (12, 6, STRIP_W - 12, STRIP_H - 6), err, 26, INK)
             return img
         stale = self.game_stale(now)
+        if not stale and self.get("game/won") == "on" and not self.running():
+            # §6.5: the game won, until the next starts.
+            d.rectangle((0, 0, STRIP_W, STRIP_H), fill=WON)
+            _centre(d, (0, 0, STRIP_W, STRIP_H), "Congratulations!", 52, BG)
+            return img
         for i in range(len(DIALS)):
             x0 = i * SEG_W
             if i:

@@ -2,7 +2,7 @@
 
 **Game Control and the Status Page**
 
-*Rev 128. The changes in each revision are in §15.*
+*Rev 129. The changes in each revision are in §15.*
 
 # 1. Overview
 
@@ -59,7 +59,7 @@ Every call follows the same course, whichever way it comes in. The sections afte
 
 ## 3.2 Call Slots
 
-Each call in progress occupies one of eight slots, `game/call/<1-8>/…`. A slot's topics:
+Each call in progress occupies one of 32 slots, `game/call/<1-32>/…`: as many as the circuits a call can ring in on, so that the game won (§6.5) can light the whole board. A slot's topics:
 
 | **Topic** | **Value** |
 | --- | --- |
@@ -134,6 +134,8 @@ Of the trunks fitted, in service, idle — not seized, not ringing and not in a 
 Three counts per game, each zeroed at start:
 
 - **`started`** — calls started, including `after:` scenes.
+
+The calls of the game won (§6.5) are free: they are in none of the three.
 - **`success`** — calls that ran to their scripted end: every utterance played, and the parties hung up as the script ends.
 - **`fail`** — calls that ended any other way while the game was running.
 
@@ -199,7 +201,7 @@ Ranges, clamped by the game program and echoed as applied: `gap` 0–600s, `ramp
 
 ## 5.5 Not Yet: Calls Before Connection
 
-Mark wants, later, a mode where a new call can arrive before the operator has connected the current one — the real pressure of a busy board. The likely form is a fixed interval, a new call every `n` seconds from the start of the last, bounded by the eight slots. It is one more value on `game/pace` and uses the same `gap`, `ramp`, `floor` and `jitter`. Not specified until it is wanted. A scenario (§6.5) is the one place a game asks it of the operator now.
+Mark wants, later, a mode where a new call can arrive before the operator has connected the current one — the real pressure of a busy board. The likely form is a fixed interval, a new call every `n` seconds from the start of the last, bounded by the slots. It is one more value on `game/pace` and uses the same `gap`, `ramp`, `floor` and `jitter`. Not specified until it is wanted. A scenario (§6.5) is the one place a game asks it of the operator now.
 
 # 6. Scenes
 
@@ -219,11 +221,11 @@ Mark wants, later, a mode where a new call can arrive before the operator has co
 
 **Scenes that follow another.** An `after:` scene (script.yml, "Order") is never in the shuffle. It starts `delay` seconds after the scene it follows has ended, in either pacing, as long as that scene was **connected** (§3.3). If it wasn't — the operator never answered, or never put the call through — the `after:` scene is dropped and the log says so. It is part of the story, not a new deal: `nbn-trace` two seconds after `nbn-kaplan`, `hale-pizza` three minutes after `hale-busy`. An `after:` scene may itself be followed, so a story can run to any number of calls; each scene has at most one follower, and the chain has no loop. From the moment it is scheduled until it starts, its lines and people count as busy for dealing. If any of them is still busy in another call when its delay runs out, it waits until all are free and then starts. It counts as a call. It has a call number, it counts in `started`, and it succeeds or fails like any other call. It does not reset the schedule. The page shows a waiting `after:` scene in the log with its start time.
 
-**Scenes that start with another**. An `after:` scene marked `mode: concurrent` starts `delay` seconds after the scene it follows has *started*, not ended, and whether or not that scene is ever connected: it is scheduled as that call opens. So a chain of them puts several calls in progress almost at once. Its `delay` may be a pair, `[2, 5]`, for a wait drawn evenly between the two, from the game's seed apart from the shuffle's, so a replay draws the same. Like any `after:` scene its lines and people are busy while it waits, and it waits for them to come free; it waits for a free slot too (below), so a scenario longer than eight calls keeps all eight slots full rather than losing its tail. Stop drops it. The follower it has in turn is scheduled only once it starts, so the chain pauses while the slots are full.
+**Scenes that start with another**. An `after:` scene marked `mode: concurrent` starts `delay` seconds after the scene it follows has *started*, not ended, and whether or not that scene is ever connected: it is scheduled as that call opens. So a chain of them puts several calls in progress almost at once. Its `delay` may be a pair, `[2, 5]`, for a wait drawn evenly between the two, from the game's seed apart from the shuffle's, so a replay draws the same. Like any `after:` scene its lines and people are busy while it waits, and it waits for them to come free; it waits for a free slot too (below), so a scenario longer than the slots keeps them all full rather than losing its tail. Stop drops it. The follower it has in turn is scheduled only once it starts, so the chain pauses while the slots are full.
 
 **Two waiting scenes that need the same line or person.** A waiting `after:` scene holds its lines and people, so two of them can each need something the other holds. Once both delays have run out, one goes first and the other waits for that call to end, as for any call in progress. A scene in a scenario (§6.5) goes before one that is not; otherwise the one whose delay ran out first goes first. Until its delay has run out a waiting scene keeps its lines and people from every other, and a call in progress is never passed over. The log names both: "panic-dobbs goes before dobbs-callback, which waits for it".
 
-At most eight calls are in progress at once — the number of call slots (§3.2). A call that would be a ninth is not started, and is treated like a scene that cannot be dealt; a waiting `mode: concurrent` scene waits for a slot instead.
+At most 32 calls are in progress at once — the number of call slots (§3.2). A call beyond them is not started, and is treated like a scene that cannot be dealt; a waiting `mode: concurrent` scene waits for a slot instead.
 
 ## 6.2 Lines That Wait for the Operator, and Lines by Someone Else
 
@@ -256,7 +258,7 @@ The player speaks for the hotel operator, and the game only listens for her. scr
 
 A long press on Next Call lists every scene that could be dealt — the active ones without `after:`, within the circuits fitted (§12.2) — from `game/scenes`, one id per line. The page shows them in alphabetical order of id. Choosing one publishes `game/queue/set` with its id; the game program echoes it on `game/queue`. The next call dealt, by Next Call or by the schedule, is that scene rather than the shuffle's, if its lines and people are free; it is then taken out of the current shuffle, so it does not come round again until the reshuffle, and `game/queue` goes empty. If they are not free, the call is dealt from the shuffle as usual and the choice stays for the call after. `game/queue/set` with an empty payload clears the choice. It may be made while no game is running, and the first call of the next game is then that scene; Stop forgets it. An id that is not in `game/scenes` is refused on `game/error`.
 
-## 6.5 A Scenario After the Tenth Call
+## 6.5 Scenarios
 
 A scene marked `after_handled: <n>` is the first call of a scenario, and its `mode: concurrent` followers (§6.1) are the rest. It is never in the shuffle. Once `n` calls have been handled in the game (§4, success plus fail), the next call dealt — by Next Call or by the schedule — is that scene, if its lines and people are free, else the call after. It is dealt once a game. A chosen scene (§6.4) still comes first.
 
@@ -266,9 +268,17 @@ It is dealt in manual and auto pacing only: never in tutor mode, which is one ca
 
 **While the scenario is running** — any of its calls in progress or any of its scenes waiting to start — the schedule waits, as listen waits for every call to end, and runs its gap from when the last of them has ended. Next Call still deals in manual pacing.
 
-**At most `live` waiting**. A scenario's first scene may carry `live: <n>`, 1 to 8. While any of the game's calls not yet connected (§3.3) number `n` or more, a follower whose delay has run out waits, as it waits for a free slot (§6.1), and starts when one of them is connected or ends. So the operator never has more than `n` calls waiting on her at once, however fast the scenario's delays run; a call connected and talking does not count. A call to the operator counts until its request has played. With no `live:`, the slots are the only bound.
+**At most `live` waiting**. A scenario's first scene may carry `live: <n>`, 1 to 32. While any of the game's calls not yet connected (§3.3) number `n` or more, a follower whose delay has run out waits, as it waits for a free slot (§6.1), and starts when one of them is connected or ends. So the operator never has more than `n` calls waiting on her at once, however fast the scenario's delays run; a call connected and talking does not count. A call to the operator counts until its request has played. With no `live:`, the slots are the only bound.
 
 `panic` is the first, at the tenth call, with `live: 3`: Martha the dog loose in the hotel, a complaint from every guest room but hers, from the lobby and from the restaurant, four to eight seconds apart, ending with Martha calling from her own room. Its lamps wait 90s to be answered, not 60s (§4).
+
+**The game won.** A scene marked `after_deck: <n>`, in place of `after_handled:`, is the first call of a scenario dealt at the deck's end: once every scene of the shuffle has been dealt (§6.1), and before it is shuffled again. The deck done, nothing more is dealt until the board is clear — no call in progress and no `after:` scene waiting — and the log says "no call: the deck is done, waiting for the board to clear". Then, if `n` percent or more of the game's handled calls have succeeded (§4: every call, a scenario's among them), the next call dealt is that scene, and the log says so, "scenario winner dealt, the deck done, 130 of 131 calls succeeded (99%)". Otherwise the deck is shuffled again and the game goes on; at its next end the test is made again. Like any scenario it is dealt once a game, in manual and auto pacing only, and can be chosen from the page (§6.4) to try it.
+
+A scenario's first scene may carry `shuffle: true`. Its followers then start in a random order, drawn from the game's seed as the first scene starts, apart from the shuffle's, so a replay draws the same: the first drawn `delay` after the first scene's start, and each after the one before it has started, each with its own `delay`. A follower that cannot start — no free trunk, say — is passed over, and the next is timed from then.
+
+Its calls are free: they are not in the tallies (§4), so a call missed cannot spoil the score that earned them. When the last of them has ended, the game stops, as Stop stops it (§2), with "game stopped: congratulations" on the log; `game/won` reads `"on"` from then until the next game starts, and the Stream Deck's strip says "Congratulations!" (§10.3).
+
+`winner` is the one, at `after_deck: 90` with `shuffle: true`: the front desk calls to congratulate the operator and warn her that everyone wants to, then every other station in the hotel, and seven local businesses on the trunks, one a second, each in their own way — 29 calls, as many lamps lit as she leaves unanswered. Each is a call to the operator whose request is the congratulation; it succeeds once that has played. Its lamps wait 90s to be answered, as any scenario's do (§4).
 
 ## 6.6 A Station Found Engaged
 
@@ -580,6 +590,8 @@ It follows every rule of §11.2. It shows only what was echoed, and a press chan
 
 ## 10.3 Errors and Staleness
 
+**The game won.** While `game/won` is `"on"` and no game runs (§6.5), the strip reads "Congratulations!" across its width, dark on gold, in place of the dials, until the next game starts. The dials still turn.
+
 **Errors.** When `game/error` changes to a non-empty value, the strip shows it across its whole width for 5s and then returns to the dials. Key 8 stays red until the error clears, and a press on it shows the error again. A touch on the strip dismisses it.
 
 **Staleness.** With the broker lost, every key is greyed and the strip says so. With the game program offline or its heartbeat 2.5s late, keys 1–7 and the dials are greyed and do nothing; key 8 still shows the three clients. A press that does nothing gives no other sign; the greyed key is the sign.
@@ -821,6 +833,12 @@ Before step 1: the certificate is issued (`host/README.md`, "The certificate"), 
 - **Screen wake lock** (§11.3). Possible now that the page is served over HTTPS: the page would hold a wake lock while `run` is on, and Auto-Lock could stay on. Whether it holds reliably for a Home Screen page on the iPad's iOS version is to be tried before it replaces the Auto-Lock instruction.
 
 # 15. Revision History
+
+## 15.129 Changes in Rev 129
+
+— The game won (§3.2, §4, §6.1, §6.5, §10.3), Mark's idea, 2026-11-29: through all the dealt scenes with at least 90% of the game's calls a success, everyone in the hotel calls to say congratulations, each in their own way, a call a second, randomly across the jacks, and the game stops with "Congratulations" on the Stream Deck. A scenario's first scene may now carry `after_deck: <n>`, dealt at the deck's end once the board is clear if `n` percent of the handled calls succeeded, and `shuffle: true`, for its followers in a random order. The scenario's calls are free; the game stops when the last has ended, and a new retained topic, `game/won`, tells the deck (mqtt.md Rev 53). The call slots go from 8 to 32, so the whole board can light: 22 stations and 7 trunks. `live:` may go to 32. `winner`, from the front desk, is the scenario, with 28 followers, 21 stations and 7 trunks: Sunny Hill Pizza, the Harbor Florist, Shilshole Cab, Ballard Pharmacy, Ray's Boathouse, Canlis and Place Pigalle.
+
+— Code consequence, for Claude Code: `after_deck`, `shuffle`, `starts_scenario`, `scenario_of()`, `is_free()` and `chain()` in script_data.py; in game.py the deck's-end deal in `_start_call()`, `_schedule_concurrent()`, `_won()` and `_congratulations()`, free calls in `_start_call()` and `_finish_call()`, and `game/won`; `N_SLOTS` 32 in calls.py, used by simulate.py and streamdeck.py, whose strip shows the win; the page's slots to 32; the loader's checks of `after_deck:` and `shuffle:` (tts/script.py); the 29 scenes in script.yml, rendered; `test_the_game_won_at_the_decks_end`, `test_a_shuffled_scenario_comes_in_a_random_order`.
 
 ## 15.128 Changes in Rev 128
 

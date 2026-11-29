@@ -41,6 +41,7 @@ from pathlib import Path
 
 import aiomqtt
 
+from .calls import N_SLOTS
 from .config import REPO, SITE_CONFIG, Config
 from .script_data import build, fitted_stations
 
@@ -237,7 +238,7 @@ class Sim:
             await asyncio.sleep(0.2)
             if not self.operator:
                 continue
-            for slot in range(1, 9):
+            for slot in range(1, N_SLOTS + 1):
                 if self.get(f"game/call/{slot}/scene") and slot not in self.busy:
                     self.busy.add(slot)
                     asyncio.create_task(self._handle(slot))
@@ -320,7 +321,7 @@ class Sim:
 
     def _in_a_call(self, circuit: str) -> bool:
         """Is this circuit still carrying one of the open calls?"""
-        for slot in range(1, 9):
+        for slot in range(1, N_SLOTS + 1):
             if not self.get(f"game/call/{slot}/scene"):
                 continue
             if self.get(f"game/call/{slot}/trunk") == circuit:

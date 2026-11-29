@@ -72,11 +72,18 @@ class SceneDef:
     concurrent: bool = False    # mode: concurrent, starts with the one it follows (§6.1)
     after_handled: int | None = None   # starts a scenario after n handled (§6.5)
     live: int | None = None     # a scenario's bound on calls waiting on her (§6.5)
+    after_deck: int | None = None      # starts a scenario at the deck's end, n% success (§6.5)
+    shuffle: bool = False       # a scenario's followers come in a random order (§6.5)
     follows: tuple[str, ...] = ()   # dealt after these this round (§6.1)
     if_busy: tuple[Speech, ...] = ()   # if the called station is engaged (§6.6)
     closing: str = ""           # her closing line's name (§6.3); the caller waits for it
     caller_voice: str = ""      # cast member who speaks the caller's lines, for reactions
     called_voice: str = ""      # and the called party's, if any
+
+    @property
+    def starts_scenario(self) -> bool:
+        """The first scene of a scenario (§6.5): never in the deck."""
+        return self.after_handled is not None or self.after_deck is not None
 
     @property
     def lines(self) -> tuple[str, ...]:
@@ -165,7 +172,7 @@ class GameScript:
         """Every scene eligible for the deck: those without `after:` (§6.1),
         and not the first scene of a scenario (§6.5)."""
         return [i for i, s in self.scenes.items()
-                if not s.after and s.after_handled is None]
+                if not s.after and not s.starts_scenario]
 
     def choosable(self) -> list[str]:
         """What game/scenes lists (§6.4): the deck's, and each scenario's first."""
@@ -173,7 +180,7 @@ class GameScript:
 
     def scenarios(self) -> list[SceneDef]:
         """The first scene of each scenario (§6.5), in script order."""
-        return [s for s in self.scenes.values() if s.after_handled is not None]
+        return [s for s in self.scenes.values() if s.starts_scenario]
 
     def needs_people(self, scene_id: str) -> frozenset[str]:
         """The people who must be free to deal it (§6.1, §6.6)."""
@@ -182,29 +189,41 @@ class GameScript:
             called = ""
         return frozenset(p for p in (calling, called) if p)
 
-    def in_scenario(self, scene_id: str) -> bool:
-        """Whether the scene is a scenario's first or one of its concurrent
-        followers down the chain (§6.5)."""
+    def scenario_of(self, scene_id: str) -> SceneDef | None:
+        """The first scene of the scenario this scene is in, as the first or
+        a concurrent follower down its chain (§6.5), else None."""
         sc = self.scenes.get(scene_id)
         while sc is not None:
-            if sc.after_handled is not None:
-                return True
-            if not sc.concurrent:
-                return False
-            sc = self.scenes.get(sc.after)
-        return False
-
-    def scenario_live(self, scene_id: str) -> int | None:
-        """The `live:` of the scenario a concurrent follower belongs to, else
-        None (§6.5)."""
-        sc = self.scenes.get(scene_id)
-        while sc is not None:
-            if sc.after_handled is not None:
-                return sc.live
+            if sc.starts_scenario:
+                return sc
             if not sc.concurrent:
                 return None
             sc = self.scenes.get(sc.after)
         return None
+
+    def in_scenario(self, scene_id: str) -> bool:
+        return self.scenario_of(scene_id) is not None
+
+    def scenario_live(self, scene_id: str) -> int | None:
+        """The `live:` of the scenario a concurrent follower belongs to, else
+        None (§6.5)."""
+        first = self.scenario_of(scene_id)
+        return first.live if first is not None else None
+
+    def is_free(self, scene_id: str) -> bool:
+        """A call of the deck's-end scenario (§6.5): not in the tallies (§4)."""
+        first = self.scenario_of(scene_id)
+        return first is not None and first.after_deck is not None
+
+    def chain(self, scene_id: str) -> list[SceneDef]:
+        """The concurrent followers down a scenario's chain, in script order."""
+        out, at = [], scene_id
+        while True:
+            nxt = [f for f in self.followers(at) if f.concurrent]
+            if not nxt:
+                return out
+            out.append(nxt[0])
+            at = nxt[0].id
 
     def followers(self, scene_id: str) -> list[SceneDef]:
         return [s for s in self.scenes.values() if s.after == scene_id]
@@ -275,6 +294,8 @@ def build(script_path: str | Path, wav_dir: str | Path) -> GameScript:
             concurrent=raw.get("mode") == "concurrent",
             after_handled=raw.get("after_handled"),
             live=raw.get("live"),
+            after_deck=raw.get("after_deck"),
+            shuffle=bool(raw.get("shuffle")),
             follows=tuple(raw.get("follows") or ()),
             if_busy=tuple(speech(u, "caller") for u in s.busy_lines(sid)),
             closing=s.closings.get(sid, ""),

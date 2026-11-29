@@ -5164,3 +5164,386 @@ scenes:
         closing:
             id: 8
             text: Enjoy your luncheon, Mr. Finch.
+
+    # The game won (game_control.md 6.5, Rev 129), Mark's idea, 2026-11-29:
+    # through the whole deck with 90% of the game's calls a success, everyone
+    # in the hotel calls to say congratulations, each in their own way, and
+    # seven local businesses on the trunks. winner is dealt at the deck's end
+    # once the board is clear; the rest follow a second apart, in a random
+    # order (shuffle:). The calls are free: they are not in the tallies. The
+    # game stops when the last has ended, and the Stream Deck says so.
+    winner:
+        active: true
+        after_deck: 90
+        shuffle: true
+        calling:
+            line: frontdesk
+            person: desk_clerk
+        request:
+            id: 1
+            operator: internal-greeting
+            text: Operator? The front desk. Word has gone round the whole hotel. Every call put through, and hardly one dropped! Congratulations! And brace yourself. They all want to tell you.
+
+    winner-lobby:
+        active: true
+        after: winner
+        mode: concurrent
+        delay: 1
+        calling:
+            line: lobby
+            person: elevator_operator
+        request:
+            id: 1
+            operator: internal-greeting
+            text: Operator, it's Floyd, down in the lobby. I've been up and down all day and never once got stuck. Neither did you. Congratulations! Going up!
+
+    winner-restaurant:
+        active: true
+        after: winner-lobby
+        mode: concurrent
+        delay: 1
+        calling:
+            line: restaurant
+            person: hostess
+        request:
+            id: 1
+            operator: internal-greeting
+            text: Operator, the Stoneburner. The chef says congratulations, and there's a table by the window for you, any night you like.
+
+    winner-roomservice:
+        active: true
+        after: winner-restaurant
+        mode: concurrent
+        delay: 1
+        calling:
+            line: roomservice
+            person: waiter
+        request:
+            id: 1
+            operator: internal-greeting
+            text: Room service, operator. Congratulations! I'm sending up a slice of cake. Don't tell Mrs. Pemberton. She'll want two.
+
+    winner-valet:
+        active: true
+        after: winner-roomservice
+        mode: concurrent
+        delay: 1
+        calling:
+            line: valet
+            person: valet
+        request:
+            id: 1
+            operator: internal-greeting
+            text: Valet here. Congratulations, operator! Tonight your carriage awaits. Well, the hotel station wagon. But I'll polish it.
+
+    winner-housekeeping:
+        active: true
+        after: winner-valet
+        mode: concurrent
+        delay: 1
+        calling:
+            line: housekeeping
+            person: housekeeper
+        request:
+            id: 1
+            operator: internal-greeting
+            text: Housekeeping, Mrs. Olsen. Congratulations, dear. Blankets, pillows, towels, a canary and a piano, and you put through every one of those calls.
+
+    winner-bellcaptain:
+        active: true
+        after: winner-housekeeping
+        mode: concurrent
+        delay: 1
+        calling:
+            line: bellcaptain
+            person: bellcaptain
+        request:
+            id: 1
+            operator: internal-greeting
+            text: Bell captain, Gus speaking. Congratulations, operator! The boys took up a collection. It's mostly nickels. And a salmon, from Mr. Dobbs.
+
+    winner-concierge:
+        active: true
+        after: winner-bellcaptain
+        mode: concurrent
+        delay: 1
+        calling:
+            line: concierge
+            person: concierge
+        request:
+            id: 1
+            operator: internal-greeting
+            text: Concierge, Fairweather speaking. I know everyone in Seattle, operator, and not one of them could have done what you did today. Congratulations.
+
+    winner-marysmith:
+        active: true
+        after: winner-concierge
+        mode: concurrent
+        delay: 1
+        calling:
+            line: imperialsuite
+            person: marysmith
+        request:
+            id: 1
+            operator: internal-greeting
+            text: Operator? It's Mary Smith, in the Imperial Suite. They tell me you've won something. I don't know what, but I'm awfully happy for you. Shall I send up room service? I've got the hang of it now.
+
+    winner-hollis:
+        active: true
+        after: winner-marysmith
+        mode: concurrent
+        delay: 1
+        calling:
+            line: room101
+            person: hollis
+        request:
+            id: 1
+            operator: internal-greeting
+            text: Hollis. Steady hands, operator. Clean work. Congratulations.
+
+    winner-pemberton:
+        active: true
+        after: winner-hollis
+        mode: concurrent
+        delay: 1
+        calling:
+            line: room102
+            person: pemberton
+        request:
+            id: 1
+            operator: internal-greeting
+            text: Operator, this is Mrs. Pemberton. I have no complaint. None whatsoever. Congratulations. And please don't tell housekeeping.
+
+    winner-martha:
+        active: true
+        after: winner-pemberton
+        mode: concurrent
+        delay: 1
+        calling:
+            line: room103
+            person: martha
+        request:
+            id: 1
+            operator: internal-greeting
+            text: Operator. It's Martha. Who's a good operator? You are! You are! Yes, you are!
+
+    winner-dobbs:
+        active: true
+        after: winner-martha
+        mode: concurrent
+        delay: 1
+        calling:
+            line: room105
+            person: dobbs
+        request:
+            id: 1
+            operator: internal-greeting
+            text: Say, operator, Earl Dobbs here. Congratulations! Back in Omaha we'd give you a blue ribbon at the county fair. Heck, two of 'em.
+
+    winner-vance:
+        active: true
+        after: winner-dobbs
+        mode: concurrent
+        delay: 1
+        calling:
+            line: room201
+            person: vance
+        request:
+            id: 1
+            operator: internal-greeting
+            text: Operator, honey, it's Lorraine. All that ringing woke me up, and for once I don't mind. Congratulations, doll. You're the real headliner.
+
+    winner-pike:
+        active: true
+        after: winner-vance
+        mode: concurrent
+        delay: 1
+        calling:
+            line: room204
+            person: pike
+        request:
+            id: 1
+            operator: internal-greeting
+            text: Pike here, operator. Congratulations! Say, a winner like you deserves a brand new vacuum cleaner. Ten percent off. All right, fifteen.
+
+    winner-beaumont:
+        active: true
+        after: winner-pike
+        mode: concurrent
+        delay: 1
+        calling:
+            line: room205
+            person: beaumont
+        request:
+            id: 1
+            operator: internal-greeting
+            text: Operator, Colonel Beaumont. In forty years of service I never saw a cooler head under fire. My compliments, and my congratulations.
+
+    winner-albright:
+        active: true
+        after: winner-beaumont
+        mode: concurrent
+        delay: 1
+        calling:
+            line: room302
+            person: albright
+        request:
+            id: 1
+            operator: internal-greeting
+            text: Operator, it's Mrs. Albright. I've ordered you roses from the Harbor Florist. You put the call through yourself, so it's only fair.
+
+    winner-finch:
+        active: true
+        after: winner-albright
+        mode: concurrent
+        delay: 1
+        calling:
+            line: room303
+            person: finch
+        request:
+            id: 1
+            operator: internal-greeting
+            text: Operator, Howard Finch. I've added it all up, and your score is well above average. Congratulations! I feel a little faint, but I think it's only the excitement.
+
+    winner-hale:
+        active: true
+        after: winner-finch
+        mode: concurrent
+        delay: 1
+        calling:
+            line: room305
+            person: hale
+        request:
+            id: 1
+            operator: internal-greeting
+            text: Operator, it's Betty Hale, in 305. Jim and I say congratulations! And thank you for all those calls to the pizza place.
+
+    winner-lindqvist:
+        active: true
+        after: winner-hale
+        mode: concurrent
+        delay: 1
+        calling:
+            line: room401
+            person: lindqvist
+        request:
+            id: 1
+            operator: internal-greeting
+            text: Ahoy, operator, Lindqvist here. That was a fine catch today. Every call in the net. Congratulations!
+
+    winner-thornhill:
+        active: true
+        after: winner-lindqvist
+        mode: concurrent
+        delay: 1
+        calling:
+            line: room403
+            person: thornhill
+        request:
+            id: 1
+            operator: internal-greeting
+            text: Operator, Roger Thornhill. Not Kaplan, Thornhill. With you on the switchboard, I'd never have ended up in that cornfield. Congratulations.
+
+    winner-crane:
+        active: true
+        after: winner-thornhill
+        mode: concurrent
+        delay: 1
+        calling:
+            line: room404
+            person: crane
+        request:
+            id: 1
+            operator: internal-greeting
+            text: Operator, Miss Crane. I've been grading papers all evening, and you get an A. An A plus, in fact. Congratulations.
+
+    winner-pizza:
+        active: true
+        after: winner-crane
+        mode: concurrent
+        delay: 1
+        calling:
+            line: pizza
+            person: pizza_man
+        request:
+            id: 1
+            operator: outside-greeting
+            text: Sunny Hill Pizza, for the operator. Congratulations! One large pizza, on the house. And no, you don't have to put me through to room 305.
+
+    winner-florist:
+        active: true
+        after: winner-pizza
+        mode: concurrent
+        delay: 1
+        calling:
+            line: florist
+            person: florist
+        request:
+            id: 1
+            operator: outside-greeting
+            text: Harbor Florist, for the operator. Congratulations! A dozen roses are on their way to you from Mrs. Albright. And a carnation from us.
+
+    winner-taxi:
+        active: true
+        after: winner-florist
+        mode: concurrent
+        delay: 1
+        calling:
+            line: taxi
+            person: dispatcher
+        request:
+            id: 1
+            operator: outside-greeting
+            text: Shilshole Cab here, operator. I put it out over the radio to every cab in Ballard. Congratulations! Your next ride's on us.
+
+    winner-pharmacy:
+        active: true
+        after: winner-taxi
+        mode: concurrent
+        delay: 1
+        calling:
+            line: pharmacy
+            person: pharmacist
+        request:
+            id: 1
+            operator: outside-greeting
+            text: Ballard Pharmacy, for the operator. Congratulations! And if your ears are still ringing tonight, come by. I have just the thing.
+
+    winner-rays:
+        active: true
+        after: winner-pharmacy
+        mode: concurrent
+        delay: 1
+        calling:
+            line: rays
+            person: rays_host
+        request:
+            id: 1
+            operator: outside-greeting
+            text: Ray's Boathouse, calling for the operator. Congratulations! Come down to the dock any night. Best table in the house, right on the water.
+
+    winner-canlis:
+        active: true
+        after: winner-rays
+        mode: concurrent
+        delay: 1
+        calling:
+            line: canlis
+            person: maitre_d
+        request:
+            id: 1
+            operator: outside-greeting
+            text: Canlis, for the operator. Mr. Canlis sends his compliments and his congratulations. There is a table in your name, whenever you wish.
+
+    winner-pigalle:
+        active: true
+        after: winner-canlis
+        mode: concurrent
+        delay: 1
+        calling:
+            line: placepigalle
+            person: pigalle
+        request:
+            id: 1
+            operator: outside-greeting
+            text: Allo, operator? It is Place Pigalle. Congratulations! Come to the market. They will throw you a fish, and we will cook it for you.

@@ -572,7 +572,8 @@ def _parties(scene_id: str, scene: dict, cast: dict, lines: set[str],
 
 def _scene_order(scene_id: str, scene: dict, scenes: dict, bad: Bad) -> None:
     """What decides when a scene is dealt: active:, after:, delay:, mode:,
-    after_handled:, live: and follows: (game_control.md 4.4, 6.1, 6.5)."""
+    after_handled:, after_deck:, shuffle:, live: and follows: (game_control.md
+    4.4, 6.1, 6.5)."""
     # active: the game plays the scene; TTS renders every scene regardless, so
     # a new one can be rendered before it plays.
     active = scene.get("active")
@@ -615,14 +616,31 @@ def _scene_order(scene_id: str, scene: dict, scenes: dict, bad: Bad) -> None:
             bad(f"scenes.{scene_id}.after_handled", f"not a whole number of calls: {n!r}")
         if after is not None:
             bad(f"scenes.{scene_id}.after_handled", "not on a scene with after:")
+    # after_deck: the first scene of the scenario at the deck's end, dealt if
+    # n percent of the game's calls have succeeded.
+    if "after_deck" in scene:
+        n = scene["after_deck"]
+        if not _whole(n) or not 0 <= n <= 100:
+            bad(f"scenes.{scene_id}.after_deck", f"not a percentage from 0 to 100: {n!r}")
+        if after is not None:
+            bad(f"scenes.{scene_id}.after_deck", "not on a scene with after:")
+        if "after_handled" in scene:
+            bad(f"scenes.{scene_id}.after_deck", "not with after_handled:")
+    first = "after_handled" in scene or "after_deck" in scene
+    # shuffle: the scenario's followers start in a random order.
+    if "shuffle" in scene:
+        if not isinstance(scene["shuffle"], bool):
+            bad(f"scenes.{scene_id}.shuffle", f"not true/false: {scene['shuffle']!r}")
+        if not first:
+            bad(f"scenes.{scene_id}.shuffle", "only on a scenario's first scene")
     # live: at most n of the game's calls waiting on the operator while the
     # scenario deals.
     if "live" in scene:
         n = scene["live"]
-        if not _whole(n) or not 1 <= n <= 8:
-            bad(f"scenes.{scene_id}.live", f"not a number of calls from 1 to 8: {n!r}")
-        if "after_handled" not in scene:
-            bad(f"scenes.{scene_id}.live", "only on a scenario's first scene, with after_handled:")
+        if not _whole(n) or not 1 <= n <= 32:
+            bad(f"scenes.{scene_id}.live", f"not a number of calls from 1 to 32: {n!r}")
+        if not first:
+            bad(f"scenes.{scene_id}.live", "only on a scenario's first scene")
 
     # follows: scenes the shuffle deals this one after. A loop through them, or
     # through after:, is checked in _follows_loops().
@@ -641,7 +659,7 @@ def _scene_order(scene_id: str, scene: dict, scenes: dict, bad: Bad) -> None:
                 bad(at, "names a scene twice")
         if after is not None:
             bad(at, "not on a scene with after:; it is dealt on a timer, not from the shuffle")
-        if "after_handled" in scene:
+        if first:
             bad(at, "not on a scenario's first scene")
 
 
@@ -912,7 +930,7 @@ def _lessons(raw: object, scenes: dict, stations: dict, bad) -> list[list[str]]:
                 bad(at, f"{sid} is not active")
             if sc.get("after") is not None:
                 bad(at, f"{sid} follows {sc['after']}, so it is never dealt")
-            if sc.get("after_handled") is not None:
+            if sc.get("after_handled") is not None or sc.get("after_deck") is not None:
                 bad(at, f"{sid} starts a scenario, and is never dealt in tutor mode")
             kinds[sid] = scene_kind(sc, stations)
         if len(set(kinds.values())) > 1:
@@ -1181,9 +1199,10 @@ def _freecall(raw: object, cast: dict, bad) -> dict[str, dict]:
 
 
 def _scenario_scenes(scenes: dict) -> set[str]:
-    """Each scenario's scenes: its first, with after_handled:, and the
-    mode: concurrent followers down its chain (game_control.md 6.5)."""
-    out = {i for i, sc in scenes.items() if isinstance(sc, dict) and "after_handled" in sc}
+    """Each scenario's scenes: its first, with after_handled: or after_deck:,
+    and the mode: concurrent followers down its chain (game_control.md 6.5)."""
+    out = {i for i, sc in scenes.items() if isinstance(sc, dict)
+           and ("after_handled" in sc or "after_deck" in sc)}
     grew = True
     while grew:
         grew = False

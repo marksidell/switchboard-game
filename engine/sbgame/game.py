@@ -1,6 +1,6 @@
 """The game (game_control.md §2 to §13.2).
 
-One object owns everything with a lifetime: the deck, the pacing, the eight
+One object owns everything with a lifetime: the deck, the pacing, the
 slots, the tallies, the running scene tasks and the `after:` timers. The MQTT
 link calls into it twice — `on_birth` when a connection comes up, and
 `on_command` for each page command — and it calls back out through `Link.state`
@@ -35,7 +35,7 @@ import re
 import time
 
 from .board import Abandoned, Board, Change, LIVE_AUDIO, LIVE_CONTROL, Offline
-from .calls import Call, Reason, Slots, Tallies
+from .calls import N_SLOTS, Call, Reason, Slots, Tallies
 from .config import Config
 from .deck import Deck, Holding
 from .diag import TESTS, Diagnostics, kind_of
@@ -125,6 +125,10 @@ class Game:
         self.free = FreeCalls(self)           # §8
         self.queued = ""                # the chosen next scene (§6.4)
         self._scenarios_dealt: set[str] = set()   # once a game each (§6.5)
+        # §6.5: a shuffled scenario's order, each scene to the one after it.
+        self._chain_next: dict[str, SceneDef] = {}
+        self._winning = False                     # the deck's-end scenario is on
+
         self._delays = random.Random()  # drawn `delay` ranges, from the seed (§6.1)
         # Tutor mode (§7), the pacing `tutor`: `tutor` is her, while a game
         # runs in it.
@@ -196,6 +200,7 @@ class Game:
         self.attach(link)
         assert self.slots is not None and self.log is not None
         await link.state("game/run", "on" if self.running else "off")
+        await link.state("game/won", "")
         await self._publish_pacing()
         await self._publish_tallies()
         await self.slots.clear_all()
@@ -560,6 +565,9 @@ class Game:
         if self.b.get("audio/playback") not in ("", "missing") and self.hw is not None:
             await self.hw.playback("stop")          # §11.6: and the loudspeaker
         self.running = True
+        self._winning = False
+        self._chain_next.clear()
+        await self.link.state("game/won", "")
         self._active_at = time.time()
         self._disarm_idle()
         self._hinted.clear()
@@ -628,6 +636,8 @@ class Game:
             return
         assert self.link is not None and self.slots is not None
         self.running = False
+        self._winning = False
+        self._chain_next.clear()
         await self._end_tutor()                     # §7
         hints = list(self._hints)
         for t in (*self._flows.values(), *self._afters.values(), *self._tails.values(), *hints):
@@ -849,7 +859,7 @@ class Game:
             return
         slot = self.slots.free_slot()
         if slot is None:
-            why = "all eight slots are busy"
+            why = f"all {N_SLOTS} slots are busy"
             await self.say(f"no call: {why}")
             if asked:
                 await self._error(why)
@@ -858,7 +868,7 @@ class Game:
         if scene is None and self.queued:
             # §6.4: the chosen scene, if its lines and people are free.
             q = self.gs.scenes.get(self.queued)
-            if q is not None and q.after_handled is not None and self.tutor is None:
+            if q is not None and q.starts_scenario and self.tutor is None:
                 # §6.5: a chosen scenario, in any pacing but tutor,
                 # waits for a clear board, and nothing else is dealt meanwhile.
                 if bool(self.slots) or self._pending_after:
@@ -869,11 +879,11 @@ class Game:
                     if self.pacing.automatic:
                         await self._reschedule()
                     return
-            if (q is not None and (q.after_handled is None or self.tutor is None)
+            if (q is not None and (not q.starts_scenario or self.tutor is None)
                     and self.deck.take(q, self._held())):
                 scene = q
                 self.queued = ""
-                if q.after_handled is not None:
+                if q.starts_scenario:
                     # §6.5: a chosen scenario is its play for the game.
                     self._scenarios_dealt.add(q.id)
                 assert self.link is not None
@@ -881,14 +891,35 @@ class Game:
                 await self.say(f"chosen scene {q.id} dealt")
         if scene is None and self._scenario_allowed():
             # §6.5: a scenario, once enough calls have been handled.
+            t = self.tallies
             for q in self.gs.scenarios():
-                if (q.id not in self._scenarios_dealt
-                        and self.tallies.handled >= (q.after_handled or 0)
-                        and self.deck.take(q, self._held())):
+                if q.id in self._scenarios_dealt:
+                    continue
+                if q.after_deck is not None:
+                    # §6.5: at the deck's end, once the board has cleared,
+                    # if enough of the game's calls have succeeded.
+                    if self.deck.remaining:
+                        continue
+                    if bool(self.slots) or self._pending_after:
+                        why = "the deck is done, waiting for the board to clear"
+                        await self.say(f"no call: {why}")
+                        if asked:
+                            await self._error(why)
+                        if self.pacing.automatic:
+                            await self._reschedule()
+                        return
+                    if not t.handled or t.success * 100 < q.after_deck * t.handled:
+                        continue
+                    why = (f"the deck done, {t.success} of {t.handled} calls "
+                           f"succeeded ({t.success * 100 // t.handled}%)")
+                elif t.handled >= (q.after_handled or 0):
+                    why = f"after {t.handled} calls handled"
+                else:
+                    continue
+                if self.deck.take(q, self._held()):
                     scene = q
                     self._scenarios_dealt.add(q.id)
-                    await self.say(f"scenario {q.id} dealt, after "
-                                    f"{self.tallies.handled} calls handled")
+                    await self.say(f"scenario {q.id} dealt, {why}")
                     break
         if scene is None and self.tutor is not None and self._lessons:
             # §7: the next lesson, taken out of the deck as a
@@ -931,7 +962,10 @@ class Game:
         call = Call(slot=slot, number=self.next_number, scene=scene.id,
                     from_line=scene.from_line, to_line=scene.to_line)
         self.next_number += 1
-        self.tallies.started += 1
+        if not self.gs.is_free(scene.id):           # §4: the deck's-end scenario is free
+            self.tallies.started += 1
+        if scene.after_deck is not None:
+            self._winning = True
         await self.slots.open(call)
         await self._publish_tallies()
         to = f" → {scene.to_line}" if scene.to_line else " → operator"
@@ -947,9 +981,25 @@ class Game:
             self._run_call(call, scene, trunk), name=f"call-{call.number}")
 
         # §6.1: a `mode: concurrent` follower is timed from this start.
-        for follower in self.gs.followers(scene.id):
-            if follower.concurrent:
-                self._schedule_after(follower)
+        self._schedule_concurrent(scene)
+
+    def _schedule_concurrent(self, scene: SceneDef) -> None:
+        """Time the scene's `mode: concurrent` follower from its start (§6.1);
+        in a scenario with `shuffle:`, the next in the order drawn as its
+        first scene started (§6.5)."""
+        first = self.gs.scenario_of(scene.id)
+        if first is None or not first.shuffle:
+            for follower in self.gs.followers(scene.id):
+                if follower.concurrent:
+                    self._schedule_after(follower)
+            return
+        if scene.id == first.id:
+            order = self.gs.chain(first.id)
+            self._delays.shuffle(order)
+            self._chain_next = dict(zip([first.id] + [f.id for f in order], order))
+        nxt = self._chain_next.pop(scene.id, None)
+        if nxt is not None:
+            self._schedule_after(nxt)
 
     async def _run_call(self, call: Call, scene: SceneDef, trunk: int | None) -> None:
         assert self.slots is not None and self.hw is not None
@@ -1009,12 +1059,15 @@ class Game:
     async def _finish_call(self, call: Call, scene: SceneDef,
                            outcome: Outcome) -> None:
         assert self.slots is not None
+        free = self.gs.is_free(scene.id)             # §4: not in the tallies
         if outcome.ok:
-            self.tallies.success += 1
+            if not free:
+                self.tallies.success += 1
             await self.say("success", call.number)
             self.session.call_ended(call.number, "success", call.trunk, call.digits)
         else:
-            self.tallies.fail += 1
+            if not free:
+                self.tallies.fail += 1
             await self.say(f"failed: {outcome.reason}", call.number)
             self.session.call_ended(call.number, outcome.reason, call.trunk, call.digits)
             if (outcome.reason == Reason.HUNG_UP and self.tutor is None
@@ -1047,7 +1100,26 @@ class Game:
                 await self.say(
                     f"dropped {follower.id}: {scene.id} was never connected")
 
+        if self._won():
+            return
         await self._reschedule(keep=True)
+
+    def _won(self) -> bool:
+        """§6.5: the deck's-end scenario over, the last of its calls ended:
+        the game stops, with congratulations. Whether it has."""
+        if not self._winning or not self.running or self.slots is None:
+            return False
+        if (any(self.gs.is_free(c.scene) for c in self.slots)
+                or any(self.gs.is_free(i) for i in self._pending_after)):
+            return False
+        self._winning = False
+        self._spawn(self._congratulations(), "congratulations")
+        return True
+
+    async def _congratulations(self) -> None:
+        assert self.link is not None
+        await self.link.state("game/won", "on")     # before run goes off (§10)
+        await self.stop("congratulations")
 
     async def _trunk_tail(self, n: int) -> None:
         """§3.4: the far end has hung up. Reorder REORDER_AFTER later, while
@@ -1239,13 +1311,22 @@ class Game:
             self._after_due.pop(scene.id, None)
             self._afters.pop(scene.id, None)
             if self.running:
-                started = self.tallies.started
+                number = self.next_number
                 await self._start_call(scene=scene)
-                # In listen a waiting `after:` holds the schedule; if it could
-                # not start after all, the board is empty and must not stall.
-                if (self.running and self.tallies.started == started
-                        and self.pacing.automatic):
-                    await self._reschedule()
+                if self.running and self.next_number == number:
+                    # Not started - no free trunk, say: a shuffled scenario
+                    # goes on to the next in its order (§6.5), and the
+                    # deck's-end scenario may be over.
+                    nxt = self._chain_next.pop(scene.id, None)
+                    if nxt is not None:
+                        self._schedule_after(nxt)
+                    if self._won():
+                        return
+                    # In listen a waiting `after:` holds the schedule; if it
+                    # could not start after all, the board is empty and must
+                    # not stall.
+                    if self.pacing.automatic:
+                        await self._reschedule()
         except asyncio.CancelledError:
             self._pending_after.pop(scene.id, None)
             self._after_due.pop(scene.id, None)
