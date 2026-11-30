@@ -2,9 +2,9 @@
 
 **Version 2: Replacing the Audio I/O Hardware**
 
-*Rev 6. The changes in each revision are in §9.*
+*Rev 7. The changes in each revision are in §9.*
 
-A proposal for a second version of the game's audio hardware: a converter board of our own in place of the Ferrofish A32, driven by an FPGA that is itself the USB audio interface, so the RME Digiface goes too. It began in a design discussion on 2026-11-29 in a session that did not have the project's documents; Rev 2 checked it against them, Rev 3 moves the codecs off the line boards and works out the cabling and the analog front end, Rev 4 puts in the codec's datasheet figures, Rev 5 makes USB on the converter board the plan, with the Digiface stage set aside, and Rev 6 prototypes on Tiliqua's expansion ports. Nothing here has been built or tested. Items marked UNVERIFIED are from recollection, not from a datasheet or a measurement, and need checking before any schematic work. The AK4619VN figures are from its datasheet, AKM 200900082-E-00 of 2021/06, read from a third-party copy (§References); check them against AKM's own before the schematic.
+A proposal for a second version of the game's audio hardware: a converter board of our own in place of the Ferrofish A32, driven by an FPGA that is itself the USB audio interface, so the RME Digiface goes too. It began in a design discussion on 2026-11-29 in a session that did not have the project's documents; Rev 2 checked it against them, Rev 3 moves the codecs off the line boards and works out the cabling and the analog front end, Rev 4 puts in the codec's datasheet figures, Rev 5 makes USB on the converter board the plan, with the Digiface stage set aside, Rev 6 prototypes on Tiliqua's expansion ports, and Rev 7 records a trial build showing 32 channels of USB audio fit the ECP5-25K. Nothing here has been built or tested. Items marked UNVERIFIED are from recollection, not from a datasheet or a measurement, and need checking before any schematic work. The AK4619VN figures are from its datasheet, AKM 200900082-E-00 of 2021/06, read from a third-party copy (§References); check them against AKM's own before the schematic.
 
 # 1. Why This Came Up
 
@@ -116,9 +116,24 @@ pair (sec.) ══┤
 - **No Digiface.** That removes the ADAT links and their gateware, and the question of whether the Digiface will slave to an ADAT input from Ubuntu. It also removes the loudspeaker's output on 33/34: the board needs one more DAC output, a ninth codec or a spare channel, and the audio program's monitor channel changes with it (`--monitor-ch`).
 - **Ground.** USB ground reaches the converter board. The line side is still isolated by the transformers.
 - **Not from scratch.** USB audio in an FPGA has been done in the open: adat-usb2-audio-interface, a 32-channel UAC2 interface on a Cyclone IV that enumerates on Linux, and Tiliqua, an ECP5 with an AK4619 and a high-speed USB PHY, whose `usb_audio` gateware borrows from it. Both are in Amaranth, on the LUNA USB core (§References).
-- **The FPGA as a module.** Soldiercrab, Tiliqua's FPGA module, is sold on its own: the ECP5-25K, the ULPI PHY, 32MB of RAM and 16MB of flash, in an M.2 socket, needing only 3.3V and JTAG. On the converter board it would leave the hardest parts to solder, the FPGA and the PHY, already assembled and tested, and the prototype's gateware would carry over unchanged. To check: whether a 25K ECP5 holds 32 channels of USB audio and TDM for eight codecs.
+- **The FPGA as a module.** Soldiercrab, Tiliqua's FPGA module, is sold on its own: the ECP5-25K, the ULPI PHY, 32MB of RAM and 16MB of flash, in an M.2 socket, needing only 3.3V and JTAG. On the converter board it would leave the hardest parts to solder, the FPGA and the PHY, already assembled and tested, and the prototype's gateware would carry over unchanged. A trial build says the 25K part is big enough (§5.5.1).
 - **The fallback** is an off-the-shelf XMOS xcore.ai 32×32 UAC2 board, with TDM to the codecs, if the USB gateware proves too much.
 - **The Digiface stage, set aside at Rev 5.** Rev 1 to Rev 4 put four ADAT optical links to the existing Digiface first, which kept the PC side unchanged but needed an ADAT transmitter and receiver ×4 and the Digiface slaved to an ADAT input. It stays possible: the codec half of the board is the same either way.
+
+## 5.5.1 The Trial Build: 32 Channels on an ECP5-25K
+
+Built on portland on 2026-11-29 from Tiliqua's `usb_audio` design (commit c9efdf7) for Tiliqua R5 with Soldiercrab R3 (LFE5U-25F), with Tiliqua's own toolchain (Yosys and nextpnr-ecp5). The 32-channel variant keeps Tiliqua's codec on channels 0–3 and loops channels 4–31 back, so nothing is optimised away. The work is in `~/fpga/` on portland, not in this repository (`usb32/top.py`, `usb32/fifo_test.py`, and the Tiliqua clone's branch `usb32-test`).
+
+| Build | Logic (LUTs) | Flip-flops | Block RAM | LUT RAM | 60MHz USB clock |
+|---|---|---|---|---|---|
+| Stock, 4 channels | 18% | 8% | 2/56 | 3% | 67.0MHz, passes |
+| 32 channels, as written | 44% | 22% | 4/56 | 26% | 57.9MHz, fails |
+| 32 channels, one FIFO in block RAM | 24% | 22% | 6/56 | 9% | 65.9MHz, passes |
+
+- **The failure** was the 2048-entry byte FIFO in `channels_to_usb_stream.py`, built in LUT RAM; four more placement seeds failed too, at 55.5–58.2MHz. Changing `SyncFIFO` to `SyncFIFOBuffered`, two lines, puts it in block RAM.
+- **Same behaviour.** A simulation of the block alone, 32 channels, 8 USB microframes, 48 sample sets, gave byte-identical output from both FIFOs, every channel in order and no set missing.
+- **Room for the codecs.** About three quarters of the logic is free; TDM for eight codecs is a few hundred flip-flops, estimated, not built.
+- **Not yet shown:** enumeration as a 32-channel device on Linux, glitch-free audio, and the feedback endpoint, all of which need hardware; and the rest of the USB path under simulation. The FIFO change could be offered upstream to Tiliqua.
 
 ## 5.6 Gateware
 
@@ -174,7 +189,7 @@ On cost alone, no: the A32 and the Digiface are owned, and the game is not for s
 
 # 7. Open Questions
 
-1. Whether Tiliqua's `usb_audio` gateware, or adat-usb2-audio-interface's, carries to 32 channels on an ECP5, and whether the 25K part of Soldiercrab holds it with TDM for eight codecs (§5.5).
+1. Whether Tiliqua's `usb_audio` gateware at 32 channels enumerates and runs glitch-free on Linux. It fits and meets timing on the 25K part (§5.5.1); that much is settled.
 2. The AK4619 datasheet, from AKM itself: whether the "±2.83Vpp" differential input full scale is per pin or across the pair; the input bias and coupling of the application circuit; the second I²C address; register read-back over SPI; TDM slot order and MCLK requirements. Rev 4 settled the rest (§5.3, §5.4).
 3. The ring-overlap and ring-transient voltages actually reaching a secondary, measured, for the clamps of §5.3.
 4. Crosstalk and ring clicks through Cat5 (§5.2), measured on one cable before committing to it.
@@ -206,6 +221,10 @@ On cost alone, no: the A32 and the Digiface are owned, and the game is not for s
 - Coolaudio V1402 datasheet (ADAT decoder, fallback): https://www.coolaudio.com/docs/COOLAUDIO_V1402_DATASHEET.pdf
 
 # 9. Revision History
+
+## 9.7 Changes in Rev 7
+
+— The trial build, Mark's request, 2026-11-29 (§5.5.1): Tiliqua's USB audio design at 32 channels fits the ECP5-25K at 24% of the logic and 6 of 56 block RAMs, and meets its 60MHz USB clock at 65.9MHz once one FIFO is moved to block RAM, a change shown in simulation not to alter its output. The Cyclone IV route is not needed. Open question 1 narrowed to what needs hardware.
 
 ## 9.6 Changes in Rev 6
 
