@@ -1303,8 +1303,9 @@ async def test_the_game_won_at_the_decks_end(tmp_path):
 
 
 async def test_the_game_won_ends_when_she_stops_answering(tmp_path):
-    """§6.5: while the game is being won, no call answered or ended for
-    won_idle: the game stops with congratulations, lamps still lit."""
+    """§6.5: while the game is being won, the operator on no call for
+    won_idle: the game stops with congratulations, lamps still lit. On a
+    call, however long, it goes on."""
     b, link, g, sess = await build_game(tmp_path, pace="manual", won_idle=0.5)
     sched = asyncio.create_task(g.run_scheduler())
     ops, mine = install_chain(g)
@@ -1319,15 +1320,19 @@ async def test_the_game_won_ends_when_she_stops_answering(tmp_path):
     await asyncio.sleep(D * 15)
     assert {c.scene for c in g.slots} == {"p0", "p1", "p2"}, "its calls came"
     assert g.running, "not yet: the lamps are lit and waiting"
+    await b.update("station/9/op", "on")                  # a long call
+    await asyncio.sleep(D * 75)                           # 1.5s, 3x won_idle
+    assert g.running, "she is on a call: the game goes on"
+    await b.update("station/9/op", "off")
     for _ in range(200):
         if not g.running and link.state_v.get("game/run") == "off":
             break
         await asyncio.sleep(D)
     await asyncio.sleep(D * 5)
-    assert not g.running, "stopped: nothing answered for won_idle"
+    assert not g.running, "stopped: on no call for won_idle"
     assert link.state_v.get("game/won") == "on", "with congratulations"
     log_ = link.state_v.get("game/log", "")
-    assert "the game won: no call answered or ended for 0.5s" in log_
+    assert "the game won: the operator on no call for 0.5s" in log_
     assert "game stopped: congratulations" in log_
     sched.cancel()
     await sess.close()

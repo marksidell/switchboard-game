@@ -128,7 +128,7 @@ class Game:
         # §6.5: a shuffled scenario's order, each scene to the one after it.
         self._chain_next: dict[str, SceneDef] = {}
         self._winning = False                     # the deck's-end scenario is on
-        self._won_act_at = 0.0                    # its last call answered or ended
+        self._won_act_at = 0.0                    # the operator last on a call
 
         self._delays = random.Random()  # drawn `delay` ranges, from the seed (§6.1)
         # Tutor mode (§7), the pacing `tutor`: `tutor` is her, while a game
@@ -183,7 +183,6 @@ class Game:
         self.link = link
         self.hw = Hw(link)
         self.slots = Slots(link.state)
-        self.slots.on_answer = lambda call: self._won_act()
         self.log = GameLog(link.state)
         speech: dict[str, float] = {}
         for sc in self.gs.scenes.values():
@@ -1067,7 +1066,6 @@ class Game:
     async def _finish_call(self, call: Call, scene: SceneDef,
                            outcome: Outcome) -> None:
         assert self.slots is not None
-        self._won_act()
         free = self.gs.is_free(scene.id)             # §4: not in the tallies
         if outcome.ok:
             if not free:
@@ -1127,10 +1125,10 @@ class Game:
         self._schedule_after(nxt)
         return tail
 
-    def _won_act(self) -> None:
-        """§6.5: a call answered or ended while the game is being won."""
-        if self._winning:
-            self._won_act_at = time.time()
+    def _operator_on_a_line(self) -> bool:
+        """§6.5: the operator is heard on some circuit: she is on a call."""
+        return any(v == "on" for k, v in self.b.snapshot().items()
+                   if k.endswith("/op"))
 
     def _won(self) -> bool:
         """§6.5: the deck's-end scenario over, the last of its calls ended:
@@ -1389,11 +1387,13 @@ class Game:
                     # Nobody at the board; Start resumes.
                     await self.stop(f"no activity for {self.cfg.idle_stop / 60:g} min")
                     continue
+                if self.running and self._winning and self._operator_on_a_line():
+                    self._won_act_at = time.time()
                 if (self.running and self._winning and self.cfg.won_idle > 0
                         and time.time() - self._won_act_at >= self.cfg.won_idle):
-                    # §6.5: she has stopped answering; the game is won all the same.
+                    # §6.5: she has stopped playing; the game is won all the same.
                     self._winning = False
-                    await self.say(f"the game won: no call answered or ended "
+                    await self.say(f"the game won: the operator on no call "
                                    f"for {self.cfg.won_idle:g}s")
                     await self._congratulations()
                     continue

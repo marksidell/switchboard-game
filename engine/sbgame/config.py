@@ -59,7 +59,7 @@ class Config:
     # no cord, switch, dial or ringing key on the board, no key or button
     # pressed. Start resumes it as a new game. 0 never stops it.
     idle_stop: float = 600.0
-    # The game won (§6.5): no call answered or ended for this long, the
+    # The game won (§6.5): the operator on no call for this long, the
     # player has stopped playing, and the game stops with congratulations.
     # 0 waits for every call.
     won_idle: float = 30.0

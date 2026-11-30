@@ -2,7 +2,7 @@
 
 **Game Control and the Status Page**
 
-*Rev 131. The changes in each revision are in §15.*
+*Rev 132. The changes in each revision are in §15.*
 
 # 1. Overview
 
@@ -278,7 +278,7 @@ A scenario's first scene may carry `shuffle: true`. Its followers then start in 
 
 Its calls are free: they are not in the tallies (§4), so a call missed cannot spoil the score that earned them. When the last of them has ended, the game stops, as Stop stops it (§2), with "game stopped: congratulations" on the log; `game/won` reads `"on"` from then until the next game starts, and the Stream Deck's strip says "Congratulations!" (§10.3).
 
-`winner` is the one, at `after_deck: 90` with `shuffle: true`: the front desk calls to congratulate the operator and warn her that everyone wants to, then every other station in the hotel, and seven local businesses on the trunks, five seconds apart, each in their own way — 29 calls, as many lamps lit as she leaves unanswered. Each is a call to the operator whose request is the congratulation; it succeeds once that has played. Its lamps wait as long as she takes to answer them, with no deadline in their slots (§3.2): they are free, and 29 lamps take her minutes. If no call of the scenario is answered or ends for `won_idle` seconds, 30 by default, the player has stopped playing: the game stops all the same, with the congratulations, lamps still lit, and the log says "the game won: no call answered or ended for 30s". 0 waits for every call.
+`winner` is the one, at `after_deck: 90` with `shuffle: true`: the front desk calls to congratulate the operator and warn her that everyone wants to, then every other station in the hotel, and seven local businesses on the trunks, five seconds apart, each in their own way — 29 calls, as many lamps lit as she leaves unanswered. Each is a call to the operator whose request is the congratulation; it succeeds once that has played. Its lamps wait as long as she takes to answer them, with no deadline in their slots (§3.2): they are free, and 29 lamps take her minutes. If the operator is on no call for `won_idle` seconds, 30 by default, the player has stopped playing: the game stops all the same, with the congratulations, lamps still lit, and the log says "the game won: the operator on no call for 30s". She is on a call while any circuit hears her, `<circuit>/op` `"on"` (§9.1), so a long call keeps the game going however long it runs; the 30s count from the scenario's first call, or from the last circuit she left. 0 waits for every call.
 
 ## 6.6 A Station Found Engaged
 
@@ -833,6 +833,12 @@ Before step 1: the certificate is issued (`host/README.md`, "The certificate"), 
 - **Screen wake lock** (§11.3). Possible now that the page is served over HTTPS: the page would hold a wake lock while `run` is on, and Auto-Lock could stay on. Whether it holds reliably for a Home Screen page on the iPad's iOS version is to be tried before it replaces the Auto-Lock instruction.
 
 # 15. Revision History
+
+## 15.132 Changes in Rev 132
+
+— The game won (§6.5), Mark, 2026-11-30: "I want long calls to keep the game going. I think the rule can be written: if 30 seconds pass when the player is not connected to any call, end the game." Rev 131 counted from the last call answered or ended, so a congratulation that outlasted 30s would have ended the game mid-call. Now the count runs only while the operator is on no circuit, `<circuit>/op` off everywhere.
+
+— Code consequence for Claude Code, made the same day: `_operator_on_a_line()` in `game.py`, checked by `run_scheduler()`, replaces `_won_act()` and `Slots.on_answer`, which are gone; the log line; the test now holds a call 3× `won_idle` first. No topic changes.
 
 ## 15.131 Changes in Rev 131
 
