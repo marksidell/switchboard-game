@@ -6,6 +6,8 @@ Parts not in KiCad's stock libraries, shared by every project here.
   Olimex_ESP32-POE-ISO, B66208B1110T001, RLB1314-222KL, AK4619VN.
 - `switchboard.pretty/` — footprints, one `.kicad_mod` each. `PMOD_2x06_P2.54mm_Vertical`
   is KiCad's 2×6 header with its pads numbered as a PMOD's: 1–6 in one row, 7–12 in the other.
+  `R_Axial_P10.16mm_Socket_MillMax0667` is KiCad's DIN0207 axial resistor with 1.45mm holes
+  for two Mill-Max 0667 pin receptacles, so the resistor plugs in and can be changed.
 
 A downloaded symbol is imported into `switchboard.kicad_sym` and its file deleted;
 nothing else here is loaded.

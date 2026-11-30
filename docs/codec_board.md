@@ -150,7 +150,7 @@ UnB out ── Rn12 ── Cn09 10µ ── TX−
 ```
 
 - **The gain**: 1.51 on one leg and −1.51 on the other, a differential gain of 3.02, +9.6dB. The DAC's full scale, 2.83Vpp or 1.0V RMS, becomes 3.0V RMS across the pair, about +11.8dBu. Each leg then swings 0.36–4.64V around VBIAS, inside the TLV9062's rail-to-rail output on 5V. Every channel is built the same, at the tap's gain (handoff §5.3); station channels are turned down in software.
-- **Rn07 is through-hole**, an axial resistor on a 10.16mm pitch, so its value can be changed by hand to try other gains. It alone sets the gain: each leg is 1 + Rn07/10kΩ, and UnB copies UnA. 0Ω gives +6.0dB differential, 5.1kΩ +9.6dB, 10kΩ +12.0dB. Above about 6kΩ a leg clips before the DAC reaches full scale, so a larger value wants the software level turned down to match. Cn06 stays: with Rn07 at 47kΩ its corner is still 34kHz.
+- **Rn07 is through-hole**, an axial resistor on a 10.16mm pitch plugged into two Mill-Max 0667 pin receptacles, so its value can be changed by hand to try other gains. Use small-body resistors, Yageo MFR-12 or the like: their 0.45mm leads go in easily, where a standard ¼W lead, about 0.6mm, is at the receptacle's 0.64mm limit. It alone sets the gain: each leg is 1 + Rn07/10kΩ, and UnB copies UnA. 0Ω gives +6.0dB differential, 5.1kΩ +9.6dB, 10kΩ +12.0dB. Above about 6kΩ a leg clips before the DAC reaches full scale, so a larger value wants the software level turned down to match. Cn06 stays: with Rn07 at 47kΩ its corner is still 34kHz.
 - **The DAC's load** is Rn06, 100kΩ, far above the 10kΩ minimum. Cn04 into it is a 1.6Hz corner.
 - **Cn05** makes UnA's DC gain 1, so its output sits at VBIAS whatever the gain, and UnB follows. Rn08·Cn05 is a 3.4Hz corner.
 - **Cn06, Cn07**, 100pF, roll the drivers off above about 300kHz.
@@ -178,16 +178,43 @@ So channel 1 would clip its own ADC if the driver ran at full scale. It never do
 
 # 5. Layout
 
-- **Two layers**, a solid ground plane on the bottom, unbroken under the codec and the analog paths. About 60 × 50mm, four M3 holes.
-- **The codec's capacitors** go as close to their pins as the package allows, smallest value nearest. VCOM's 2.2µF and the VREFH pair are the ones the datasheet singles out. Keep clocks away from VCOM, VREFH and VREFL.
-- **Digital on one side, analog on the other.** J1, the series resistors, J5 and the I²C pull-ups on the digital side, nearest the codec's pins 1–8 and 26–32. The input networks, drivers and J3/J4 on the other side, nearest pins 9–25.
+## 5.1 The Board
+
+- **Two layers**, a solid ground plane on the bottom, unbroken under the codec and the analog paths. Route on the top; where a trace must cross on the bottom, keep it short and away from the codec. About 60 × 50mm, four M3 holes.
+- **Digital on one side, analog on the other.** J1, the series resistors, J5 and the I²C pull-ups on the digital side, nearest the codec's pins 1–8 and 26–32. The input networks, drivers and J3/J4 on the other side, nearest pins 9–25. MCLK, the fastest edge, takes the shortest route from J1 and no route past the analog side.
 - **The exposed pad** to ground through a grid of vias.
-- **Matched legs.** Route each channel's two legs alike, and place Rn01/Rn02 and Rn11/Rn12 as pairs.
-- **Silkscreen** each mode's stuffing beside Rn01/Rn02 and Rn11/Rn12, and what fitting Rn03 and Rn13 means, so no one fits a missing part by assumption.
+- **U2, the AVDD regulator,** next to the codec's AVDD pin, so AVDD is a short, wide trace that nothing else shares.
+- **Matched legs.** Route each channel's two legs alike, and place Rn01/Rn02, Rn04/Rn05, Cn01/Cn02, Dn01/Dn02 and Rn11/Rn12, Cn08/Cn09 as mirrored pairs.
+- **Silkscreen** each mode's stuffing beside Rn01/Rn02 and Rn11/Rn12, and what fitting Rn03 and Rn13 means, so no one fits a missing part by assumption. Mark R107 and R207 "gain".
+
+## 5.2 Capacitors
+
+Every decoupling capacitor goes on the top, beside the pin it serves, with no via between them; its ground end takes its own via to the plane at the pad. The loop from the pin through the capacitor to ground and back is what to keep small. Where a pin has two, the 100nF is nearest and the larger one just behind it.
+
+| Capacitors | Where |
+|---|---|
+| C7 100n, C8 10µ | AVDD, pin 18 |
+| C9 100n, C10 10µ | across VREFH, pin 21, and VREFL, pin 20: the two pins are adjacent, so the capacitors sit straight across them, and VREFL's via to the plane is at the pin |
+| C14 2.2µ | VCOM, pin 17, to VSS1. The datasheet's most sensitive pin: nothing else on the VCOM trace, and no clock nearby |
+| C13 2.2µ | AVDRV, pin 5, to VSS2 |
+| C11 10µ, C12 100n | TVDD, pin 3, the 100nF nearest |
+| C5 1µ, C6 1µ | U2's input and output pins, within a couple of millimetres |
+| C3 10µ, C4 100n | +5V after FB1, at the input |
+| Cn10 100n | Un pin 8, its ground via beside pin 4 |
+| C1, C2 22µ | VBIAS at the R1/R2 divider; run VBIAS from there to the op-amps away from the clocks |
+
+The signal-path capacitors are placed for the signal, not the supply:
+
+- **Cn03, 1nF,** straight across INnP and INnN at the codec's pins, after Rn04/Rn05, both legs the same length.
+- **Cn06 and Cn07, 100pF,** at the op-amp's own pins, inverting input to output, not at the far end of Rn07 or Rn10. The inverting input is the board's most sensitive node: keep R107/R207's receptacles beside UnA's pins 1 and 2, so that node stays a few millimetres long.
+- **Cn04** close to its AOUT pin, keeping the AOUT trace short and away from the digital side.
+- **Cn01/Cn02, Cn05, Cn08/Cn09** in the flow of the signal; their placement is not critical beyond the matched pairs.
+
+Keep ceramic capacitors, the 0805s above all, a few millimetres clear of the screw terminals, the M3 holes and the board edge. Tightening a screw flexes the board, and a flexed ceramic capacitor can crack and short.
 
 # 6. Bill of Materials
 
-JLCPCB assembles the SMD parts. The through-hole parts are hand-soldered: the connectors, J1 to J5, and the gain resistors, R107 and R207 (§3.4). The schematic carries each SMD part's LCSC number as an `LCSC` field, for JLCPCB's BOM. "Basic" parts carry no JLCPCB setup fee; "extended" ones carry a small fee each.
+JLCPCB assembles the SMD parts. The through-hole parts are hand-soldered: the connectors, J1 to J5, and the gain resistors' receptacles, four Mill-Max 0667 for R107 and R207 (§3.4). The schematic carries each SMD part's LCSC number as an `LCSC` field, for JLCPCB's BOM. "Basic" parts carry no JLCPCB setup fee; "extended" ones carry a small fee each.
 
 | Ref | Value | Package | LCSC | Type | Stock 2026-11-29 |
 |---|---|---|---|---|---|
@@ -200,7 +227,8 @@ JLCPCB assembles the SMD parts. The through-hole parts are hand-soldered: the co
 | Rn01, Rn02, Rn11, Rn12 | 0Ω (two-pair) | 0603 | C21189 | basic | |
 | | 1kΩ 0.1% (one-pair) | 0603 | C110776 | extended | 814,345 |
 | R1, R2, R7, R8, Rn08, Rn09, Rn10 | 10kΩ 1% | 0603 | C25804 | basic | |
-| Rn07 | 5.1kΩ 1%, axial (the gain, §3.4) | THT, DIN0207 | hand-fitted | | |
+| Rn07 | 5.1kΩ 1%, axial, MFR-12 (the gain, §3.4) | THT, plugged in | hand-fitted | | |
+| | Mill-Max 0667-0-15-15-30-27-10-0, two per Rn07 | 1.45mm hole | hand-fitted | | |
 | R14, R15 | 4.7kΩ 1% | 0603 | C23162 | basic | |
 | Rn06 | 100kΩ 1% | 0603 | C25803 | basic | |
 | Rn04, Rn05 | 220Ω 1% | 0603 | C22962 | basic | |
@@ -250,7 +278,7 @@ The codec's symbol, `AK4619VN`, is in `kicad/lib/switchboard.kicad_sym`, its pin
 
 ## 10.3 Rev 3
 
-— Mark's request, 2026-11-30: Rn07, the output gain resistor, is through-hole so its value can be changed by hand (§3.4), and is out of JLCPCB's BOM (§6). The schematic's R107 and R207 have the axial footprint and no LCSC number.
+— Mark's request, 2026-11-30: Rn07, the output gain resistor, is through-hole in Mill-Max 0667 pin receptacles so its value can be changed by hand (§3.4), and is out of JLCPCB's BOM (§6). The schematic's R107 and R207 use `switchboard:R_Axial_P10.16mm_Socket_MillMax0667`, 1.45mm holes, and have no LCSC number. The layout notes are §5.1, and the capacitors' placement is §5.2, new.
 
 ## 10.2 Rev 2
 
