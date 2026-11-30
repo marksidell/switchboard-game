@@ -2,9 +2,9 @@
 
 **Version 2: Replacing the Audio I/O Hardware**
 
-*Rev 5. The changes in each revision are in §9.*
+*Rev 6. The changes in each revision are in §9.*
 
-A proposal for a second version of the game's audio hardware: a converter board of our own in place of the Ferrofish A32, driven by an FPGA that is itself the USB audio interface, so the RME Digiface goes too. It began in a design discussion on 2026-11-29 in a session that did not have the project's documents; Rev 2 checked it against them, Rev 3 moves the codecs off the line boards and works out the cabling and the analog front end, Rev 4 puts in the codec's datasheet figures, and Rev 5 makes USB on the converter board the plan, with the Digiface stage set aside. Nothing here has been built or tested. Items marked UNVERIFIED are from recollection, not from a datasheet or a measurement, and need checking before any schematic work. The AK4619VN figures are from its datasheet, AKM 200900082-E-00 of 2021/06, read from a third-party copy (§References); check them against AKM's own before the schematic.
+A proposal for a second version of the game's audio hardware: a converter board of our own in place of the Ferrofish A32, driven by an FPGA that is itself the USB audio interface, so the RME Digiface goes too. It began in a design discussion on 2026-11-29 in a session that did not have the project's documents; Rev 2 checked it against them, Rev 3 moves the codecs off the line boards and works out the cabling and the analog front end, Rev 4 puts in the codec's datasheet figures, Rev 5 makes USB on the converter board the plan, with the Digiface stage set aside, and Rev 6 prototypes on Tiliqua's expansion ports. Nothing here has been built or tested. Items marked UNVERIFIED are from recollection, not from a datasheet or a measurement, and need checking before any schematic work. The AK4619VN figures are from its datasheet, AKM 200900082-E-00 of 2021/06, read from a third-party copy (§References); check them against AKM's own before the schematic.
 
 # 1. Why This Came Up
 
@@ -116,6 +116,7 @@ pair (sec.) ══┤
 - **No Digiface.** That removes the ADAT links and their gateware, and the question of whether the Digiface will slave to an ADAT input from Ubuntu. It also removes the loudspeaker's output on 33/34: the board needs one more DAC output, a ninth codec or a spare channel, and the audio program's monitor channel changes with it (`--monitor-ch`).
 - **Ground.** USB ground reaches the converter board. The line side is still isolated by the transformers.
 - **Not from scratch.** USB audio in an FPGA has been done in the open: adat-usb2-audio-interface, a 32-channel UAC2 interface on a Cyclone IV that enumerates on Linux, and Tiliqua, an ECP5 with an AK4619 and a high-speed USB PHY, whose `usb_audio` gateware borrows from it. Both are in Amaranth, on the LUNA USB core (§References).
+- **The FPGA as a module.** Soldiercrab, Tiliqua's FPGA module, is sold on its own: the ECP5-25K, the ULPI PHY, 32MB of RAM and 16MB of flash, in an M.2 socket, needing only 3.3V and JTAG. On the converter board it would leave the hardest parts to solder, the FPGA and the PHY, already assembled and tested, and the prototype's gateware would carry over unchanged. To check: whether a 25K ECP5 holds 32 channels of USB audio and TDM for eight codecs.
 - **The fallback** is an off-the-shelf XMOS xcore.ai 32×32 UAC2 board, with TDM to the codecs, if the USB gateware proves too much.
 - **The Digiface stage, set aside at Rev 5.** Rev 1 to Rev 4 put four ADAT optical links to the existing Digiface first, which kept the PC side unchanged but needed an ADAT transmitter and receiver ×4 and the Digiface slaved to an ADAT input. It stays possible: the codec half of the board is the same either way.
 
@@ -132,9 +133,14 @@ Amaranth, the language of LUNA and both reference projects, with a simulation fo
 
 ## 5.7 Prototype First
 
-On a dev board with an ECP5 and a high-speed USB PHY, not on the converter board: the FPGA side changes most while it is learned, and the converter board's analog layout should not be respun for it. Tiliqua (ECP5, AK4619, USB high speed) is the closest to the target; Cynthion (ECP5, USB high speed, LUNA's own board) is the other candidate.
+On a dev board, not on the converter board: the FPGA side changes most while it is learned, and the converter board's analog layout should not be respun for it.
 
-A small codec board of our own, assembled by JLCPCB: one AK4619VN, its supplies, and two channels of the §5.3 front end, both directions, so that one board tests **the tap strip**, board 3 strip 7, and an ordinary station strip. The tap is the worst case in both directions: the hot operator tone out, a receive 15dB down (`station_circuit.md` §7.9.3), and its own tone back at full strength; its output gain is the stuffing option of §5.3. A header carries MCLK, BCLK, LRCK, SDIN, SDOUT, SPI and ground to the dev board.
+**Tiliqua** is the dev board. It is FPGA, codec and USB on one board, the converter board's design at small scale: an ECP5-25K and a high-speed USB PHY on its Soldiercrab module, one AK4619 on a eurorack-pmod board for synthesiser levels, and two PMOD-compatible expansion ports, ex0 and ex1, for up to 24 audio channels in all, an AK4619 board on each. It takes Eurorack power, ±12V on a 16-pin header, so the bench needs a small Eurorack supply or a bench supply wired to one. Cynthion (ECP5, USB high speed, LUNA's own board) is the other candidate, with no codec.
+
+**A small codec board of our own** on ex0, assembled by JLCPCB: one AK4619VN, its supplies, and two channels of the §5.3 front end, both directions, so that one board tests **the tap strip**, board 3 strip 7, and an ordinary station strip. The tap is the worst case in both directions: the hot operator tone out, a receive 15dB down (`station_circuit.md` §7.9.3), and its own tone back at full strength; its output gain is the stuffing option of §5.3.
+
+- **Its PMOD connector has eurorack-pmod's pinout**, the codec's clocks, data, I²C and reset on a PMOD's 8 signals, so Tiliqua's existing gateware drives it unchanged and steps 2 and 3 below run on existing code. Codec control is then over I²C, as eurorack-pmod's is, not the SPI of §5.4; the converter board can still choose SPI.
+- **Its own 5V.** A PMOD's 3.3V is shared with Tiliqua's own supply and good for about 100mA. The board takes 5V for the drivers and regulates the codec's AVDD itself (§5.4.1).
 
 In order:
 
@@ -168,7 +174,7 @@ On cost alone, no: the A32 and the Digiface are owned, and the game is not for s
 
 # 7. Open Questions
 
-1. Whether Tiliqua's `usb_audio` gateware, or adat-usb2-audio-interface's, carries to 32 channels on an ECP5 and runs on the chosen dev board.
+1. Whether Tiliqua's `usb_audio` gateware, or adat-usb2-audio-interface's, carries to 32 channels on an ECP5, and whether the 25K part of Soldiercrab holds it with TDM for eight codecs (§5.5).
 2. The AK4619 datasheet, from AKM itself: whether the "±2.83Vpp" differential input full scale is per pin or across the pair; the input bias and coupling of the application circuit; the second I²C address; register read-back over SPI; TDM slot order and MCLK requirements. Rev 4 settled the rest (§5.3, §5.4).
 3. The ring-overlap and ring-transient voltages actually reaching a secondary, measured, for the clamps of §5.3.
 4. Crosstalk and ring clicks through Cat5 (§5.2), measured on one cable before committing to it.
@@ -190,6 +196,7 @@ On cost alone, no: the A32 and the Digiface are owned, and the game is not for s
 - eurorack-pmod (AK4619 gateware): https://github.com/schnommus/eurorack-pmod
 - OpenCores ADAT feed-forward receiver (FPGA proven, 682 LEs): https://opencores.org/projects/adat_optical_feed_forward_receiver
 - adat-usb2-audio-interface (Amaranth on LUNA, a custom board around a QMTech Cyclone IV core board, built with Quartus; enumerates class-compliant on Linux in 2- and 32-channel modes, 48kHz only): https://github.com/hansfbaier/adat-usb2-audio-interface
+- Tiliqua's documentation (expansion ports, Soldiercrab, PMOD supply limit): https://apfaudio.github.io/tiliqua/
 - Cynthion (ECP5, USB high speed, LUNA's board): https://github.com/greatscottgadgets/cynthion-hardware
 - USB2 high-speed core (Amaranth, from LUNA): https://github.com/amaranth-farm/usb2-highspeed-core
 - XMOS ADAT app note AN01004 (protocol description): https://www.xmos.com/download/XM-006829-PC-7
@@ -199,6 +206,10 @@ On cost alone, no: the A32 and the Digiface are owned, and the game is not for s
 - Coolaudio V1402 datasheet (ADAT decoder, fallback): https://www.coolaudio.com/docs/COOLAUDIO_V1402_DATASHEET.pdf
 
 # 9. Revision History
+
+## 9.6 Changes in Rev 6
+
+— Prototyping on Tiliqua, Mark's question, 2026-11-29, from Tiliqua's documentation. Its two PMOD-compatible expansion ports take more AK4619 boards, up to 24 channels in all; the two-channel codec board goes on ex0 with eurorack-pmod's pinout, so Tiliqua's own gateware drives it, and takes its own 5V, the port's 3.3V being shared and limited to about 100mA. Tiliqua takes Eurorack ±12V. Soldiercrab, Tiliqua's ECP5 and USB PHY on an M.2 module, sold on its own, as a way to put the FPGA on the converter board without soldering it, with its size to check (§5.5, §5.7, §7).
 
 ## 9.5 Changes in Rev 5
 
