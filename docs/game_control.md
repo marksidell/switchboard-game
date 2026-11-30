@@ -2,7 +2,7 @@
 
 **Game Control and the Status Page**
 
-*Rev 129. The changes in each revision are in §15.*
+*Rev 130. The changes in each revision are in §15.*
 
 # 1. Overview
 
@@ -278,7 +278,7 @@ A scenario's first scene may carry `shuffle: true`. Its followers then start in 
 
 Its calls are free: they are not in the tallies (§4), so a call missed cannot spoil the score that earned them. When the last of them has ended, the game stops, as Stop stops it (§2), with "game stopped: congratulations" on the log; `game/won` reads `"on"` from then until the next game starts, and the Stream Deck's strip says "Congratulations!" (§10.3).
 
-`winner` is the one, at `after_deck: 90` with `shuffle: true`: the front desk calls to congratulate the operator and warn her that everyone wants to, then every other station in the hotel, and seven local businesses on the trunks, one a second, each in their own way — 29 calls, as many lamps lit as she leaves unanswered. Each is a call to the operator whose request is the congratulation; it succeeds once that has played. Its lamps wait as long as she takes to answer them, with no deadline in their slots (§3.2): they are free, and 29 lamps take her minutes. A player who walks away is stopped by the idle stop (§2), without the congratulations.
+`winner` is the one, at `after_deck: 90` with `shuffle: true`: the front desk calls to congratulate the operator and warn her that everyone wants to, then every other station in the hotel, and seven local businesses on the trunks, five seconds apart, each in their own way — 29 calls, as many lamps lit as she leaves unanswered. Each is a call to the operator whose request is the congratulation; it succeeds once that has played. Its lamps wait as long as she takes to answer them, with no deadline in their slots (§3.2): they are free, and 29 lamps take her minutes. A player who walks away is stopped by the idle stop (§2), without the congratulations.
 
 ## 6.6 A Station Found Engaged
 
@@ -833,6 +833,10 @@ Before step 1: the certificate is issued (`host/README.md`, "The certificate"), 
 - **Screen wake lock** (§11.3). Possible now that the page is served over HTTPS: the page would hold a wake lock while `run` is on, and Auto-Lock could stay on. Whether it holds reliably for a Home Screen page on the iPad's iOS version is to be tried before it replaces the Auto-Lock instruction.
 
 # 15. Revision History
+
+## 15.130 Changes in Rev 130
+
+— The game won (§6.5), Mark's request, 2026-11-30: its calls come five seconds apart, not one. A script change only: every `winner-` scene's `delay:` is 5.
 
 ## 15.129 Changes in Rev 129
 

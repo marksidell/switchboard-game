@@ -5169,7 +5169,7 @@ scenes:
     # through the whole deck with 90% of the game's calls a success, everyone
     # in the hotel calls to say congratulations, each in their own way, and
     # seven local businesses on the trunks. winner is dealt at the deck's end
-    # once the board is clear; the rest follow a second apart, in a random
+    # once the board is clear; the rest follow five seconds apart, in a random
     # order (shuffle:). The calls are free: they are not in the tallies. The
     # game stops when the last has ended, and the Stream Deck says so.
     winner:
@@ -5188,7 +5188,7 @@ scenes:
         active: true
         after: winner
         mode: concurrent
-        delay: 1
+        delay: 5
         calling:
             line: lobby
             person: elevator_operator
@@ -5201,7 +5201,7 @@ scenes:
         active: true
         after: winner-lobby
         mode: concurrent
-        delay: 1
+        delay: 5
         calling:
             line: restaurant
             person: hostess
@@ -5214,7 +5214,7 @@ scenes:
         active: true
         after: winner-restaurant
         mode: concurrent
-        delay: 1
+        delay: 5
         calling:
             line: roomservice
             person: waiter
@@ -5227,7 +5227,7 @@ scenes:
         active: true
         after: winner-roomservice
         mode: concurrent
-        delay: 1
+        delay: 5
         calling:
             line: valet
             person: valet
@@ -5240,7 +5240,7 @@ scenes:
         active: true
         after: winner-valet
         mode: concurrent
-        delay: 1
+        delay: 5
         calling:
             line: housekeeping
             person: housekeeper
@@ -5253,7 +5253,7 @@ scenes:
         active: true
         after: winner-housekeeping
         mode: concurrent
-        delay: 1
+        delay: 5
         calling:
             line: bellcaptain
             person: bellcaptain
@@ -5266,7 +5266,7 @@ scenes:
         active: true
         after: winner-bellcaptain
         mode: concurrent
-        delay: 1
+        delay: 5
         calling:
             line: concierge
             person: concierge
@@ -5279,7 +5279,7 @@ scenes:
         active: true
         after: winner-concierge
         mode: concurrent
-        delay: 1
+        delay: 5
         calling:
             line: imperialsuite
             person: marysmith
@@ -5292,7 +5292,7 @@ scenes:
         active: true
         after: winner-marysmith
         mode: concurrent
-        delay: 1
+        delay: 5
         calling:
             line: room101
             person: hollis
@@ -5305,7 +5305,7 @@ scenes:
         active: true
         after: winner-hollis
         mode: concurrent
-        delay: 1
+        delay: 5
         calling:
             line: room102
             person: pemberton
@@ -5318,7 +5318,7 @@ scenes:
         active: true
         after: winner-pemberton
         mode: concurrent
-        delay: 1
+        delay: 5
         calling:
             line: room103
             person: martha
@@ -5331,7 +5331,7 @@ scenes:
         active: true
         after: winner-martha
         mode: concurrent
-        delay: 1
+        delay: 5
         calling:
             line: room105
             person: dobbs
@@ -5344,7 +5344,7 @@ scenes:
         active: true
         after: winner-dobbs
         mode: concurrent
-        delay: 1
+        delay: 5
         calling:
             line: room201
             person: vance
@@ -5357,7 +5357,7 @@ scenes:
         active: true
         after: winner-vance
         mode: concurrent
-        delay: 1
+        delay: 5
         calling:
             line: room204
             person: pike
@@ -5370,7 +5370,7 @@ scenes:
         active: true
         after: winner-pike
         mode: concurrent
-        delay: 1
+        delay: 5
         calling:
             line: room205
             person: beaumont
@@ -5383,7 +5383,7 @@ scenes:
         active: true
         after: winner-beaumont
         mode: concurrent
-        delay: 1
+        delay: 5
         calling:
             line: room302
             person: albright
@@ -5396,7 +5396,7 @@ scenes:
         active: true
         after: winner-albright
         mode: concurrent
-        delay: 1
+        delay: 5
         calling:
             line: room303
             person: finch
@@ -5409,7 +5409,7 @@ scenes:
         active: true
         after: winner-finch
         mode: concurrent
-        delay: 1
+        delay: 5
         calling:
             line: room305
             person: hale
@@ -5422,7 +5422,7 @@ scenes:
         active: true
         after: winner-hale
         mode: concurrent
-        delay: 1
+        delay: 5
         calling:
             line: room401
             person: lindqvist
@@ -5435,7 +5435,7 @@ scenes:
         active: true
         after: winner-lindqvist
         mode: concurrent
-        delay: 1
+        delay: 5
         calling:
             line: room403
             person: thornhill
@@ -5448,7 +5448,7 @@ scenes:
         active: true
         after: winner-thornhill
         mode: concurrent
-        delay: 1
+        delay: 5
         calling:
             line: room404
             person: crane
@@ -5461,7 +5461,7 @@ scenes:
         active: true
         after: winner-crane
         mode: concurrent
-        delay: 1
+        delay: 5
         calling:
             line: pizza
             person: pizza_man
@@ -5474,7 +5474,7 @@ scenes:
         active: true
         after: winner-pizza
         mode: concurrent
-        delay: 1
+        delay: 5
         calling:
             line: florist
             person: florist
@@ -5487,7 +5487,7 @@ scenes:
         active: true
         after: winner-florist
         mode: concurrent
-        delay: 1
+        delay: 5
         calling:
             line: taxi
             person: dispatcher
@@ -5500,7 +5500,7 @@ scenes:
         active: true
         after: winner-taxi
         mode: concurrent
-        delay: 1
+        delay: 5
         calling:
             line: pharmacy
             person: pharmacist
@@ -5513,7 +5513,7 @@ scenes:
         active: true
         after: winner-pharmacy
         mode: concurrent
-        delay: 1
+        delay: 5
         calling:
             line: rays
             person: rays_host
@@ -5526,7 +5526,7 @@ scenes:
         active: true
         after: winner-rays
         mode: concurrent
-        delay: 1
+        delay: 5
         calling:
             line: canlis
             person: maitre_d
@@ -5539,7 +5539,7 @@ scenes:
         active: true
         after: winner-canlis
         mode: concurrent
-        delay: 1
+        delay: 5
         calling:
             line: placepigalle
             person: pigalle
