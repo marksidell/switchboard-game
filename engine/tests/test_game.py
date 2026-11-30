@@ -1302,6 +1302,37 @@ async def test_the_game_won_at_the_decks_end(tmp_path):
     await sess.close()
 
 
+async def test_the_game_won_ends_when_she_stops_answering(tmp_path):
+    """§6.5: while the game is being won, no call answered or ended for
+    won_idle: the game stops with congratulations, lamps still lit."""
+    b, link, g, sess = await build_game(tmp_path, pace="manual", won_idle=0.5)
+    sched = asyncio.create_task(g.run_scheduler())
+    ops, mine = install_chain(g)
+    mine[0] = dc.replace(mine[0], after_handled=None, after_deck=90, shuffle=True)
+    g.gs.scenes["p0"] = mine[0]
+    del g.gs.scenes["winner"]
+    await g.start()
+    g._scenarios_dealt.add("panic")
+    g.deck._cards = []
+    g.tallies.success, g.tallies.fail = 9, 1
+    await g._start_call()
+    await asyncio.sleep(D * 15)
+    assert {c.scene for c in g.slots} == {"p0", "p1", "p2"}, "its calls came"
+    assert g.running, "not yet: the lamps are lit and waiting"
+    for _ in range(200):
+        if not g.running and link.state_v.get("game/run") == "off":
+            break
+        await asyncio.sleep(D)
+    await asyncio.sleep(D * 5)
+    assert not g.running, "stopped: nothing answered for won_idle"
+    assert link.state_v.get("game/won") == "on", "with congratulations"
+    log_ = link.state_v.get("game/log", "")
+    assert "the game won: no call answered or ended for 0.5s" in log_
+    assert "game stopped: congratulations" in log_
+    sched.cancel()
+    await sess.close()
+
+
 async def test_a_shuffled_scenario_comes_in_a_random_order(tmp_path):
     tmp = tmp_path
     b, link, g, sess = await build_game(tmp, pace="manual")

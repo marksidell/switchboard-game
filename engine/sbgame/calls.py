@@ -107,6 +107,8 @@ class Slots:
         # Tutor mode (game_control.md §7): no stage has a deadline, so the
         # page shows none.
         self.timeless = False
+        # Called with the call when its lamp is answered: it leaves signalling.
+        self.on_answer = None
 
     def __len__(self) -> int:
         return len(self._calls)
@@ -131,6 +133,9 @@ class Slots:
     async def set_stage(self, call: Call, stage: str,
                         deadline: float | None = None) -> None:
         """§3.2: since and deadline before stage."""
+        if (call.stage == Stage.SIGNALLING and stage != Stage.SIGNALLING
+                and self.on_answer is not None):
+            self.on_answer(call)
         call.since = time.time()
         call.deadline = None if self.timeless or call.timeless else deadline
         call.stage = stage

@@ -59,6 +59,10 @@ class Config:
     # no cord, switch, dial or ringing key on the board, no key or button
     # pressed. Start resumes it as a new game. 0 never stops it.
     idle_stop: float = 600.0
+    # The game won (§6.5): no call answered or ended for this long, the
+    # player has stopped playing, and the game stops with congratulations.
+    # 0 waits for every call.
+    won_idle: float = 30.0
     # The loudspeaker plays ringback while a station reports ring.
     ring_cue: bool = True
 
@@ -155,6 +159,8 @@ class Config:
             bad.append(f"resume_within {self.resume_within} outside 0-86400")
         if not 0 <= self.idle_stop <= 86400:
             bad.append(f"idle_stop {self.idle_stop} outside 0-86400")
+        if not 0 <= self.won_idle <= 3600:
+            bad.append(f"won_idle {self.won_idle} outside 0-3600")
         if not 0 <= self.pause <= 60:
             bad.append(f"pause {self.pause} outside 0-60")
         if self.floor > self.gap:
