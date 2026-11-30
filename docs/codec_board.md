@@ -1,0 +1,243 @@
+**Switchboard Game**
+
+**Two-Channel Codec Prototype Board**
+
+*Rev 1. The changes in each revision are in §9.*
+
+A small board with one AK4619VN codec and two line channels, each with a receive path and a transmit path. It plugs into Tiliqua's ex0 expansion port and connects to two strips of a station board: the operator tap and an ordinary station. It is the prototype of `switchboard-v2-audio-io-handoff.md` §5.7, built to test the converter board's analog front end (§5.3 there) on real strips before the 32-channel board is laid out. This document is the design and the schematic guide; the KiCad project is to be drawn in `kicad/codec2/`. Nothing here has been built. Part numbers are JLCPCB's (LCSC) as listed on 2026-11-29, with stock that day; check them again before ordering.
+
+# 1. What the Board Does
+
+- **Codec.** One AK4619VN, the FPGA's clock slave, configured over I²C. Two of its four ADC inputs and two of its four DAC outputs are used. The other two of each are left unconnected, as the datasheet allows for unused pins (§5.3 there).
+- **Digital side.** A PMOD connector with eurorack-pmod's pinout, so Tiliqua's existing gateware finds the codec where it expects one (§2.1).
+- **Line side.** Two channels on screw terminals, each a receive pair and a transmit pair. The default stuffing suits the station boards as they are, with no rework (§2.2). The same board, restuffed, tests the one-pair wiring of handoff §5.2.
+- **Supplies.** Its own 5V from USB-C for the output drivers, and a low-noise 3.3V regulator for the codec's analog supply. The PMOD's 3.3V powers only the codec's digital interface (§3.1).
+
+# 2. Connections
+
+## 2.1 J1, the PMOD Connector
+
+A 2×6 pin header, 2.54mm, male and vertical, cabled to Tiliqua's ex0 with a PMOD extension ribbon. The TLQ-EXPANDER ships with a male-to-female one; check the gender of ex0 when the Tiliqua arrives and buy a cable to match. Pin numbers are the PMOD standard: 1–6 on the top row, 7–12 below, 5 and 11 ground, 6 and 12 3.3V. The signals are from Tiliqua's `PMODProvider` (`tiliqua/periph/eurorack_pmod.py`):
+
+| Pin | Signal | Direction | Codec pin |
+|---|---|---|---|
+| 1 | SDIN1 | FPGA → codec | 1 SDIN1 |
+| 2 | SDOUT1 | codec → FPGA | 31 SDOUT1 |
+| 3 | LRCK | FPGA → codec | 6 LRCK |
+| 4 | BICK | FPGA → codec | 7 BICK |
+| 5, 11 | GND | | |
+| 6, 12 | +3.3V | from Tiliqua | 3 TVDD, the I²C pull-ups |
+| 7 | SCL | FPGA → codec | 28 SCL/SCLK |
+| 8 | SDA | both | 30 SDA/SO |
+| 9 | PDN | FPGA → codec | 26 PDN |
+| 10 | MCLK | FPGA → codec | 8 MCLK |
+
+Tiliqua's documentation limits a PMOD's draw on its 3.3V to about 100mA. This board takes TVDD's 10–20mA and the pull-ups' 1.4mA.
+
+## 2.2 J3 and J4, the Line Terminals
+
+One 5-way pluggable screw terminal per channel, 3.5mm pitch: J3 for channel 1, J4 for channel 2.
+
+| Pin | Name | Two-pair mode (default) | One-pair mode |
+|---|---|---|---|
+| 1 | RX+ | the strip's output, J104 hot | the secondary, hot |
+| 2 | RX− | J104 cold | the secondary, cold |
+| 3 | TX+ | the strip's input, J105 hot | wire link to pin 1 |
+| 4 | TX− | J105 cold | wire link to pin 2 |
+| 5 | G | the D-Sub ground pin, or nothing | nothing |
+
+**Two-pair mode** connects to a station board exactly as the A32 does today: receive from J104, the strip's 1kΩ Rx08/Rx09 in series; transmit into J105, through the strip's Rx10/Rx11. The board's own series resistors are then 0Ω (§3.3, §3.4), and the network the codec sees is the A32's. **One-pair mode** is handoff §5.2: the strip's Rx08/Rx09 linked, Rx10/Rx11 out, the secondary on one pair. The board's series resistors become 1kΩ 0.1%, and the two pairs are joined at the terminal.
+
+For the prototype use board 3, two-pair mode, with TASCAM DB25 breakout cables on its J104 and J105 (`station_circuit.md` §7.6):
+
+| Strip | Circuit | Channel | Hot | Cold | Ground |
+|---|---|---|---|---|---|
+| 7 | the operator tap, A32 channel 23 | 1 | 15 | 3 | 16 |
+| 6 | station 22 | 2 | 4 | 17 | 5 |
+
+This takes all of board 3 off the A32 while it lasts, so it is a bench test, not a game.
+
+## 2.3 J2, Power
+
+A USB-C receptacle used for 5V only, from a charger or from portland: TYPE-C-31-M-12, with 5.1kΩ from CC1 and CC2 to ground (R3, R4) so a USB-C source turns on its 5V. The data pins are not connected. Board ground is common with Tiliqua's through J1 and with portland's through Tiliqua's own USB, so powering this board from portland closes no new loop.
+
+## 2.4 J5, the Logic Analyser Header
+
+A 1×10 pin header for the AD3's flying leads: GND, MCLK, BICK, LRCK, SDIN1, SDOUT1, SCL, SDA, PDN, GND. It taps the J1 side of the series resistors (§3.2).
+
+# 3. Circuit
+
+## 3.1 Supplies
+
+```text
+J2 VBUS ── FB1 ──┬── C3 10µ ── C4 100n ── +5V ── op-amps, U2, R1, LED1
+                 └ (GND)
++5V ── U2 LP5907-3.3 (EN tied to IN; C5 1µ in, C6 1µ out) ── AVDD
+AVDD ── C7 100n ── C8 10µ, at pin 18 ── GND
+AVDD ── R6 0Ω ── VREFH (pin 21) ── C9 100n ── C10 10µ ── VREFL (pin 20) ── GND
+J1 +3.3V ── FB2 ── TVDD (pin 3) ── C11 10µ ── C12 100n ── GND
+AVDRV (pin 5) ── C13 2.2µ ── VSS2          LDO output, no other load
+VCOM  (pin 17) ── C14 2.2µ ── VSS1         no other load
++5V ── R1 10k ── VBIAS ── R2 10k ── GND;  VBIAS ── C1 22µ ‖ C2 22µ ── GND
++5V ── R5 1k ── LED1 ── GND                power indicator
+```
+
+- **AVDD.** The LP5907 is a low-noise regulator, about 10µV RMS. AVDD draws 20–30mA. The datasheet's application circuit puts 0.1µF and 10µF on AVDD and on VREFH, with VREFH tied to AVDD and VREFL to analog ground (its §10, Figures 45 and 46). R6 is a 0Ω link so that a small resistor can be tried there if supply noise on VREFH shows.
+- **TVDD** is the codec's digital interface and the input to its internal 1.2V LDO, 1.7–3.6V. It comes from Tiliqua's 3.3V, so the codec's logic levels match the FPGA's.
+- **Grounds.** VSS1, VSS2, VREFL and the exposed pad all go to the one ground plane, as the datasheet requires ("VSS1 and VSS2 must be connected to the same analog ground plane"). Do not split the plane.
+- **VBIAS**, 2.5V, is the drivers' midpoint. It feeds only op-amp inputs and the 100kΩ bias resistors, so a divider is enough and no buffer is needed. Its time constant, 5kΩ × 44µF ≈ 0.22s, is deliberately longer than the driver's Rn08·Cn05 of 47ms (§3.4), so the drivers follow it up at power-on without a differential step.
+
+## 3.2 The Codec, U1
+
+| Pin | Connection |
+|---|---|
+| 1 SDIN1 | J1-1 through R9 33Ω |
+| 2 SDIN2 | GND (unused; the datasheet says connect to VSS2) |
+| 6 LRCK, 7 BICK, 8 MCLK | J1-3, J1-4, J1-10 through R10, R11, R12, 33Ω |
+| 26 PDN | J1-9; R7 10kΩ to GND holds the codec in power-down until the FPGA releases it, as the datasheet asks while the supplies ramp |
+| 27 CAD/CSN | R8 10kΩ to GND: I²C, and the address Tiliqua's driver uses, 0x10 |
+| 28 SCL, 30 SDA | J1-7, J1-8; R14, R15 4.7kΩ to the PMOD's 3.3V |
+| 29 SI | GND: in I²C mode SI is held low |
+| 31 SDOUT1 | J1-2 through R13 33Ω, placed at the codec |
+| 32 SDOUT2 | not connected |
+| 16/15 IN1P/IN1N | channel 1 receive (§3.3) |
+| 14/13 IN2P/IN2N | channel 2 receive |
+| 12, 11, 10, 9 | IN3, IN4: not connected |
+| 22 AOUT1L | channel 1 transmit (§3.4) |
+| 23 AOUT1R | channel 2 transmit |
+| 24, 25 | AOUT2L, AOUT2R: not connected |
+
+The 33Ω resistors on the clocks and SDIN1 sit near J1 and damp ringing on the ribbon; SDOUT1's sits at the codec, its source. Fit 33Ω; 0Ω is the fallback. Which TDM slot each input and output lands in is set by the gateware, not by this board.
+
+## 3.3 Receive, per Channel
+
+For channel n (1 or 2), both legs alike:
+
+```text
+RX+ ── Rn01 ──┬── Cn01 1µ ──┬── Rn04 220Ω ──┬── INnP
+              │             Dn01 BAT54S     Cn03 1n C0G
+            Rn03 (DNP)      (to AVDD, GND)  │
+              │                             │
+RX− ── Rn02 ──┴── Cn02 1µ ──┬── Rn05 220Ω ──┴── INnN
+                            Dn02 BAT54S
+```
+
+- **Rn01, Rn02**: 0Ω in two-pair mode, where the strip's Rx08/Rx09 are the series resistors; 1kΩ 0.1% in one-pair mode, where they are these.
+- **Rn03**, across the pair, is not fitted: an attenuator to try if a channel's own transmit clips its ADC (§4).
+- **Cn01, Cn02** couple the floating pair to inputs the codec biases itself. The datasheet: "The operating common level of the analog input pins ... is the VCOM voltage", fed through 25kΩ inside the chip. 1µF into 25kΩ is a 6.4Hz corner. The coupling is not optional: the transmit side holds the secondary near 2.5V, and the inputs sit at 1.65V.
+- **Dn01, Dn02**: a BAT54S on each pin node, from the node to AVDD and to ground. The analog inputs' absolute maximum is AVDD + 0.3V and −0.3V, at under 10mA. Schottky clamps conduct before the chip's own protection diodes do. In the ring overlap, about ±4.5V peak on the secondary (`station_circuit.md` §7.1), they pass about 1mA through the 2kΩ in series; that is harmless.
+- **Rn04, Rn05**, 220Ω, keep clamp current out of the chip's own protection diodes. **Cn03**, 1nF C0G across the pins, is the RF filter: about 65kHz with the source resistance, so 0.1dB at 9kHz.
+- **Gain** is the codec's input amplifier, −6 to +27dB in 3dB steps, set per channel by register. Channel 1, the tap, arrives about 15dB below its line (`station_circuit.md` §7.9.3) and wants gain. Channel 2 will run near 0dB.
+
+## 3.4 Transmit, per Channel
+
+One TLV9062 dual op-amp per channel, Un (U3 for channel 1, U4 for channel 2), on 5V:
+
+```text
+AOUTn ── Cn04 1µ ──┬── UnA (+)          UnA: non-inverting, gain 1 + Rn07/Rn08 = 1.51
+                   Rn06 100k            UnA (−) ── Rn07 5.1k ‖ Cn06 100p ── UnA out
+                   │                    UnA (−) ── Rn08 10k ── Cn05 4.7µ ── GND
+                 VBIAS
+UnA out ── Rn09 10k ── UnB (−)          UnB: inverting, gain −1
+UnB (−) ── Rn10 10k ‖ Cn07 100p ── UnB out;  UnB (+) ── VBIAS
+
+UnA out ── Rn11 ── Cn08 10µ ── TX+
+UnB out ── Rn12 ── Cn09 10µ ── TX−
++5V ── Cn10 100n at Un pin 8
+```
+
+- **The gain**: 1.51 on one leg and −1.51 on the other, a differential gain of 3.02, +9.6dB. The DAC's full scale, 2.83Vpp or 1.0V RMS, becomes 3.0V RMS across the pair, about +11.8dBu. Each leg then swings 0.36–4.64V around VBIAS, inside the TLV9062's rail-to-rail output on 5V. Every channel is built the same, at the tap's gain (handoff §5.3); station channels are turned down in software.
+- **The DAC's load** is Rn06, 100kΩ, far above the 10kΩ minimum. Cn04 into it is a 1.6Hz corner.
+- **Cn05** makes UnA's DC gain 1, so its output sits at VBIAS whatever the gain, and UnB follows. Rn08·Cn05 is a 3.4Hz corner.
+- **Cn06, Cn07**, 100pF, roll the drivers off above about 300kHz.
+- **Rn11, Rn12**: 0Ω in two-pair mode, where the strip's Rx10/Rx11 are the series resistors; 1kΩ 0.1% in one-pair mode.
+- **Cn08, Cn09** block DC from the winding. The two legs sit at the same 2.5V, so without them only the op-amps' offset difference would drive DC, a few µA through 2kΩ. The capacitors keep it at zero if an op-amp fails to a rail: then 2.5mA would flow, enough to bias a small core. The two in series, 5µF, into at least 2.6kΩ is a 12Hz corner.
+- **Muting.** At power-down the DAC outputs go to high impedance, each driver's input rests at VBIAS, and both legs sit at 2.5V, so the line hears nothing. At power-up VBIAS rises slowly enough that both legs move together (§3.1). Soft mute in the codec covers the clocks starting and stopping; the gateware holds it until they are stable (handoff §5.3).
+
+## 3.5 Line Ground, Rn13
+
+Terminal pin 5, G, goes to board ground through Rn13, a 0Ω position left unfitted, like R105/R106 on the station board (`station_circuit.md` §7.6). Fit it, or 100Ω ‖ 10nF, only if ring clicks show in the captured audio.
+
+# 4. Levels
+
+At the codec's full scale, with the drivers' gain of 3.02:
+
+| | Channel 1, the tap | Channel 2, a station |
+|---|---|---|
+| Wanted on the line | the operator tone, +1.6dBu at the driver, as at the A32 today | speech and pilot |
+| Full scale at the driver | +11.8dBu | +11.8dBu |
+| Headroom over the tone | about 10dB | — |
+| Own transmit at its ADC, at driver full scale | about +10dBu: the secondary is lightly loaded, about 17kΩ | about 0dBu: the line's 600Ω loads the secondary |
+| ADC full scale | +8.2dBu at −6dB input gain; +2.2dBu at 0dB | the same |
+
+So channel 1 would clip its own ADC if the driver ran at full scale. It never does: the tap's output carries only the operator tone, 10dB under full scale. Rn03 is there to try if that changes. The ADC's own full scale, "±2.83Vpp" for the differential input in the datasheet's table, is taken here as 2.83Vpp across the pair. Confirm that against AKM's own datasheet (handoff §7, question 2): if it is per pin, every ADC figure here moves 6dB in our favour.
+
+# 5. Layout
+
+- **Two layers**, a solid ground plane on the bottom, unbroken under the codec and the analog paths. About 60 × 50mm, four M3 holes.
+- **The codec's capacitors** go as close to their pins as the package allows, smallest value nearest. VCOM's 2.2µF and the VREFH pair are the ones the datasheet singles out. Keep clocks away from VCOM, VREFH and VREFL.
+- **Digital on one side, analog on the other.** J1, the series resistors, J5 and the I²C pull-ups on the digital side, nearest the codec's pins 1–8 and 26–32. The input networks, drivers and J3/J4 on the other side, nearest pins 9–25.
+- **The exposed pad** to ground through a grid of vias.
+- **Matched legs.** Route each channel's two legs alike, and place Rn01/Rn02 and Rn11/Rn12 as pairs.
+- **Silkscreen** each mode's stuffing beside Rn01/Rn02 and Rn11/Rn12, and what fitting Rn03 and Rn13 means, so no one fits a missing part by assumption.
+
+# 6. Bill of Materials
+
+JLCPCB assembles the SMD parts. The through-hole connectors, J1, J3, J4 and J5, are hand-soldered. "Basic" parts carry no JLCPCB setup fee; "extended" ones carry a small fee each.
+
+| Ref | Value | Package | LCSC | Type | Stock 2026-11-29 |
+|---|---|---|---|---|---|
+| U1 | AK4619VN | QFN-32 5×5 | C3034747 | extended | 270 |
+| U2 | LP5907MFX-3.3/NOPB (TI) | SOT-23-5 | C80670 | extended | 4,054 |
+| U3, U4 | TLV9062IDR (TI) | SOIC-8 | C398355 | extended | 144,478 |
+| D101, D102, D201, D202 | BAT54S,215 | SOT-23 | C47546 | extended | 244,687 |
+| J2 | TYPE-C-31-M-12 | SMD | C165948 | extended | 385,123 |
+| FB1, FB2 | BLM18PG221SN1D | 0603 | C80165 | extended | 154,527 |
+| Rn01, Rn02, Rn11, Rn12 | 0Ω (two-pair) | 0603 | C21189 | basic | |
+| | 1kΩ 0.1% (one-pair) | 0603 | C110776 | extended | 814,345 |
+| R1, R2, R7, R8, Rn08, Rn09, Rn10 | 10kΩ 1% | 0603 | C25804 | basic | |
+| R3, R4 | 5.1kΩ 1% | 0603 | C23186 | basic | |
+| Rn07 | 5.1kΩ 1% | 0603 | C23186 | basic | |
+| R14, R15 | 4.7kΩ 1% | 0603 | C23162 | basic | |
+| Rn06 | 100kΩ 1% | 0603 | C25803 | basic | |
+| Rn04, Rn05 | 220Ω 1% | 0603 | C22962 | basic | |
+| R9–R13 | 33Ω | 0603 | C23140 | basic | |
+| R6 | 0Ω | 0603 | C21189 | basic | |
+| R5 | 1kΩ 1% | 0603 | C21190 | basic | |
+| Rn03, Rn13 | not fitted | 0603 | | | |
+| C4, C7, C9, C12, Cn10 | 100nF X7R | 0603 | C14663 | basic | |
+| C3, C8, C10, C11, Cn08, Cn09 | 10µF 25V X5R | 0805 | C15850 | basic | |
+| C1, C2 | 22µF 25V X5R | 0805 | C45783 | basic | |
+| C13, C14 | 2.2µF X5R | 0603 | C23630 | basic | |
+| C5, C6, Cn01, Cn02, Cn04 | 1µF 25V X7R | 0603 | C29936 | extended | 2,694,717 |
+| Cn05 | 4.7µF 25V X5R | 0805 | C1779 | basic | |
+| Cn03 | 1nF 50V C0G | 0603 | C163508 | extended | 156,491 |
+| Cn06, Cn07 | 100pF 50V C0G | 0603 | C14858 | basic | |
+| LED1 | green, KT-0603G | 0603 | C12624 | extended | 133,225 |
+| J1 | 2×6 header, 2.54mm, male, vertical | THT | hand-fitted | | |
+| J3, J4 | 5-way pluggable terminal, 3.5mm, with plugs | THT | hand-fitted | | |
+| J5 | 1×10 header, 2.54mm | THT | hand-fitted | | |
+
+The coupling capacitors in the signal path, Cn01, Cn02 and Cn04, are X7R ceramics. Little signal voltage appears across them at these impedances, so their voltage coefficient adds little distortion. Film capacitors are the upgrade if the measurements say otherwise.
+
+# 7. Bring-Up
+
+1. **Power alone, no J1.** 5V, AVDD 3.3V, VBIAS 2.5V, both legs of each driver at 2.5V.
+2. **On Tiliqua, J1 connected, before any gateware of ours.** TVDD 3.3V. Run a stock bitstream that does not use ex0; `xbeam-ex`, for one, expects expansion boards there.
+3. **Clocks and I²C.** With a test bitstream: MCLK 12.288MHz, BICK, LRCK 48kHz on J5, and the codec acknowledging 0x10.
+4. **Loopback through the FPGA.** Each input to its own output, no USB, checked with a signal generator and the AD3.
+5. **USB.** The board's channels on portland as part of Tiliqua's USB sound card.
+6. **The strips.** Two-pair mode on board 3, and the checks in handoff §5.7: noise floor, level, THD and crosstalk with `pilot_loopback_test`; the tap's tone out with headroom and back unclipped; the pilot detector's purity check; ring clicks with a station rung.
+
+# 8. Gateware and Software
+
+- **The driver.** Tiliqua's `EurorackPmod` also drives eurorack-pmod's EEPROM, LED controller, jack-detect expander and touch sensor, at 0x52, 0x05, 0x18 and 0x37, none of which this board has. A variant for a bare AK4619 is needed, or a check that the driver carries on past absent chips.
+- **The codec's registers.** Its configuration is a register list in the gateware (`AK4619VN_CFG_48KHZ`): ADC inputs differential, the input gain per channel, and the DAC soft mute. eurorack-pmod's values are a starting point, not ours.
+- **USB.** Tiliqua's `xbeam-ex` build already exposes 12 in and 12 out over USB with expansion boards on ex0 and ex1; that, or the 32-channel `usb_audio` of handoff §5.5.1, carries this board's channels to portland.
+- **The PC side.** The board's channels arrive on Tiliqua's sound card, not the Digiface, on another clock. The bench tools take a device name and can run against it; `sbaudio` would need a second instance on Tiliqua's card alone. The game itself stays on the A32 until the converter board.
+
+# 9. Revision History
+
+## 9.1 Rev 1
+
+— First version, Mark's request, 2026-11-29: one AK4619VN on Tiliqua's ex0 with eurorack-pmod's PMOD pinout; two channels with the receive and transmit front ends of handoff §5.3, every channel at the tap's gain; two-pair mode for the station boards as built and one-pair mode by restuffing; its own 5V from USB-C and a low-noise AVDD; parts from JLCPCB's library.
