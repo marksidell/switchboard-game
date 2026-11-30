@@ -3971,7 +3971,7 @@
 				)
 			)
 		)
-		(property "Footprint" "Resistor_SMD:R_0603_1608Metric"
+		(property "Footprint" "Resistor_THT:R_Axial_DIN0207_L6.3mm_D2.5mm_P10.16mm_Horizontal"
 			(at 100.33 139.7 90)
 			(effects
 				(font
@@ -3998,7 +3998,7 @@
 				(hide yes)
 			)
 		)
-		(property "LCSC" "C23186"
+		(property "Fit" "through-hole, hand-soldered: the output gain, 1 + R/10k per leg"
 			(at 100.33 139.7 90)
 			(effects
 				(font

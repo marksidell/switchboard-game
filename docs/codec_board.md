@@ -2,7 +2,7 @@
 
 **Two-Channel Codec Prototype Board**
 
-*Rev 2. The changes in each revision are in §10.*
+*Rev 3. The changes in each revision are in §10.*
 
 A small board with one AK4619VN codec and two line channels, each with a receive path and a transmit path. It plugs into Tiliqua's ex0 expansion port and connects to two strips of a station board: the operator tap and an ordinary station. It is the prototype of `switchboard-v2-audio-io-handoff.md` §5.7, built to test the converter board's analog front end (§5.3 there) on real strips before the 32-channel board is laid out. This document is the design; the schematic is drawn in `kicad/codec2/` (§9). Nothing here has been built. Part numbers are JLCPCB's (LCSC) as listed on 2026-11-29, with stock that day; check them again before ordering.
 
@@ -150,6 +150,7 @@ UnB out ── Rn12 ── Cn09 10µ ── TX−
 ```
 
 - **The gain**: 1.51 on one leg and −1.51 on the other, a differential gain of 3.02, +9.6dB. The DAC's full scale, 2.83Vpp or 1.0V RMS, becomes 3.0V RMS across the pair, about +11.8dBu. Each leg then swings 0.36–4.64V around VBIAS, inside the TLV9062's rail-to-rail output on 5V. Every channel is built the same, at the tap's gain (handoff §5.3); station channels are turned down in software.
+- **Rn07 is through-hole**, an axial resistor on a 10.16mm pitch, so its value can be changed by hand to try other gains. It alone sets the gain: each leg is 1 + Rn07/10kΩ, and UnB copies UnA. 0Ω gives +6.0dB differential, 5.1kΩ +9.6dB, 10kΩ +12.0dB. Above about 6kΩ a leg clips before the DAC reaches full scale, so a larger value wants the software level turned down to match. Cn06 stays: with Rn07 at 47kΩ its corner is still 34kHz.
 - **The DAC's load** is Rn06, 100kΩ, far above the 10kΩ minimum. Cn04 into it is a 1.6Hz corner.
 - **Cn05** makes UnA's DC gain 1, so its output sits at VBIAS whatever the gain, and UnB follows. Rn08·Cn05 is a 3.4Hz corner.
 - **Cn06, Cn07**, 100pF, roll the drivers off above about 300kHz.
@@ -186,7 +187,7 @@ So channel 1 would clip its own ADC if the driver ran at full scale. It never do
 
 # 6. Bill of Materials
 
-JLCPCB assembles the SMD parts. The through-hole connectors, J1 to J5, are hand-soldered. The schematic carries each SMD part's LCSC number as an `LCSC` field, for JLCPCB's BOM. "Basic" parts carry no JLCPCB setup fee; "extended" ones carry a small fee each.
+JLCPCB assembles the SMD parts. The through-hole parts are hand-soldered: the connectors, J1 to J5, and the gain resistors, R107 and R207 (§3.4). The schematic carries each SMD part's LCSC number as an `LCSC` field, for JLCPCB's BOM. "Basic" parts carry no JLCPCB setup fee; "extended" ones carry a small fee each.
 
 | Ref | Value | Package | LCSC | Type | Stock 2026-11-29 |
 |---|---|---|---|---|---|
@@ -199,7 +200,7 @@ JLCPCB assembles the SMD parts. The through-hole connectors, J1 to J5, are hand-
 | Rn01, Rn02, Rn11, Rn12 | 0Ω (two-pair) | 0603 | C21189 | basic | |
 | | 1kΩ 0.1% (one-pair) | 0603 | C110776 | extended | 814,345 |
 | R1, R2, R7, R8, Rn08, Rn09, Rn10 | 10kΩ 1% | 0603 | C25804 | basic | |
-| Rn07 | 5.1kΩ 1% | 0603 | C23186 | basic | |
+| Rn07 | 5.1kΩ 1%, axial (the gain, §3.4) | THT, DIN0207 | hand-fitted | | |
 | R14, R15 | 4.7kΩ 1% | 0603 | C23162 | basic | |
 | Rn06 | 100kΩ 1% | 0603 | C25803 | basic | |
 | Rn04, Rn05 | 220Ω 1% | 0603 | C22962 | basic | |
@@ -246,6 +247,10 @@ The coupling capacitors in the signal path, Cn01, Cn02 and Cn04, are X7R ceramic
 The codec's symbol, `AK4619VN`, is in `kicad/lib/switchboard.kicad_sym`, its pins from the datasheet's §5; the footprint is KiCad's `QFN-32-1EP_5x5mm_P0.5mm_EP3.7x3.7mm_ThermalVias`, for the package's 3.70mm pad (datasheet §11.1). Not yet done: the PCB.
 
 # 10. Revision History
+
+## 10.3 Rev 3
+
+— Mark's request, 2026-11-30: Rn07, the output gain resistor, is through-hole so its value can be changed by hand (§3.4), and is out of JLCPCB's BOM (§6). The schematic's R107 and R207 have the axial footprint and no LCSC number.
 
 ## 10.2 Rev 2
 
