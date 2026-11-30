@@ -12,7 +12,7 @@ and, through Syncthing, on Windows at `C:\s\sbgame\kicad`.
 | `electret/` | Electret transmitter and receiver low-pass for the operator headset, in a box on the cord. The receiver low-pass is built; the electret transmitter is drawn, not built | `docs/headset.md` (the low-pass); `electret/README.md` |
 | `power/` | Switchboard power cut: a relay in the switchboard's 24V leg, driven from the controller's GPIO15 on J1. Built | `docs/ring_generator.md` §7.8, `docs/control.md` §5.4 |
 | `monitor/` | The 600 Ω transformer from the Digiface's unbalanced output to the amplifier's balanced input, beside the monitor XLR jack. Not built: the PCB came too late, and the transformer is glued to the faceplate | `docs/audio.md` §10.1 |
-| `codec2/` | Two-channel codec prototype on Tiliqua's ex0: one AK4619VN, the tap and a station strip. Not yet drawn | `docs/codec_board.md` |
+| `codec2/` | Two-channel codec prototype on Tiliqua's ex0: one AK4619VN, the tap and a station strip. Schematic drawn; no PCB yet, not built | `docs/codec_board.md` |
 | `lib/` | The custom symbol and footprint library, `switchboard` | `kicad_library_plan.xlsx` (in `~/s/game/`) |
 
 Every project's `sym-lib-table` and `fp-lib-table` reach the library as

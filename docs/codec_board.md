@@ -2,22 +2,22 @@
 
 **Two-Channel Codec Prototype Board**
 
-*Rev 1. The changes in each revision are in §9.*
+*Rev 2. The changes in each revision are in §10.*
 
-A small board with one AK4619VN codec and two line channels, each with a receive path and a transmit path. It plugs into Tiliqua's ex0 expansion port and connects to two strips of a station board: the operator tap and an ordinary station. It is the prototype of `switchboard-v2-audio-io-handoff.md` §5.7, built to test the converter board's analog front end (§5.3 there) on real strips before the 32-channel board is laid out. This document is the design and the schematic guide; the KiCad project is to be drawn in `kicad/codec2/`. Nothing here has been built. Part numbers are JLCPCB's (LCSC) as listed on 2026-11-29, with stock that day; check them again before ordering.
+A small board with one AK4619VN codec and two line channels, each with a receive path and a transmit path. It plugs into Tiliqua's ex0 expansion port and connects to two strips of a station board: the operator tap and an ordinary station. It is the prototype of `switchboard-v2-audio-io-handoff.md` §5.7, built to test the converter board's analog front end (§5.3 there) on real strips before the 32-channel board is laid out. This document is the design; the schematic is drawn in `kicad/codec2/` (§9). Nothing here has been built. Part numbers are JLCPCB's (LCSC) as listed on 2026-11-29, with stock that day; check them again before ordering.
 
 # 1. What the Board Does
 
 - **Codec.** One AK4619VN, the FPGA's clock slave, configured over I²C. Two of its four ADC inputs and two of its four DAC outputs are used. The other two of each are left unconnected, as the datasheet allows for unused pins (§5.3 there).
 - **Digital side.** A PMOD connector with eurorack-pmod's pinout, so Tiliqua's existing gateware finds the codec where it expects one (§2.1).
 - **Line side.** Two channels on screw terminals, each a receive pair and a transmit pair. The default stuffing suits the station boards as they are, with no rework (§2.2). The same board, restuffed, tests the one-pair wiring of handoff §5.2.
-- **Supplies.** Its own 5V from USB-C for the output drivers, and a low-noise 3.3V regulator for the codec's analog supply. The PMOD's 3.3V powers only the codec's digital interface (§3.1).
+- **Supplies.** Its own 5V from a bench supply for the output drivers, and a low-noise 3.3V regulator for the codec's analog supply. The PMOD's 3.3V powers only the codec's digital interface (§3.1).
 
 # 2. Connections
 
 ## 2.1 J1, the PMOD Connector
 
-A 2×6 pin header, 2.54mm, male and vertical, cabled to Tiliqua's ex0 with a PMOD extension ribbon. The TLQ-EXPANDER ships with a male-to-female one; check the gender of ex0 when the Tiliqua arrives and buy a cable to match. Pin numbers are the PMOD standard: 1–6 on the top row, 7–12 below, 5 and 11 ground, 6 and 12 3.3V. The signals are from Tiliqua's `PMODProvider` (`tiliqua/periph/eurorack_pmod.py`):
+A 2×6 pin header, 2.54mm, male and vertical, cabled to Tiliqua's ex0 with a PMOD extension ribbon. The TLQ-EXPANDER ships with a male-to-female one; check the gender of ex0 when the Tiliqua arrives and buy a cable to match. Pin numbers are the PMOD standard: 1–6 on the top row, 7–12 below, 5 and 11 ground, 6 and 12 3.3V. KiCad's own 2×6 header footprint numbers its pads the other way, 1 and 2 across the rows, so J1 uses `switchboard:PMOD_2x06_P2.54mm_Vertical`, the same header with its pads numbered as PMOD's. The signals are from Tiliqua's `PMODProvider` (`tiliqua/periph/eurorack_pmod.py`):
 
 | Pin | Signal | Direction | Codec pin |
 |---|---|---|---|
@@ -36,7 +36,7 @@ Tiliqua's documentation limits a PMOD's draw on its 3.3V to about 100mA. This bo
 
 ## 2.2 J3 and J4, the Line Terminals
 
-One 5-way pluggable screw terminal per channel, 3.5mm pitch: J3 for channel 1, J4 for channel 2.
+One 5-way screw terminal per channel, 3.5mm pitch, the 4Ucon footprint the station boards use: J3 for channel 1, J4 for channel 2.
 
 | Pin | Name | Two-pair mode (default) | One-pair mode |
 |---|---|---|---|
@@ -59,7 +59,9 @@ This takes all of board 3 off the A32 while it lasts, so it is a bench test, not
 
 ## 2.3 J2, Power
 
-A USB-C receptacle used for 5V only, from a charger or from portland: TYPE-C-31-M-12, with 5.1kΩ from CC1 and CC2 to ground (R3, R4) so a USB-C source turns on its 5V. The data pins are not connected. Board ground is common with Tiliqua's through J1 and with portland's through Tiliqua's own USB, so powering this board from portland closes no new loop.
+A 2-way screw terminal, 3.5mm pitch, for a bench supply: pin 1 +5V, pin 2 0V. Set the supply to 5.0V with its current limit at 100mA; the board draws about 40mA. Q1, a P-channel MOSFET in the positive lead, protects the board if the leads are reversed, with almost no drop (§3.1). Nothing protects it from too high a voltage: the regulator's absolute maximum is 6.5V.
+
+Board ground is common with Tiliqua's through J1, and so with portland's through Tiliqua's USB. Leave the bench supply's output floating: do not link its 0V to its earth terminal, or the supply's mains earth and portland's close a loop through the board.
 
 ## 2.4 J5, the Logic Analyser Header
 
@@ -70,8 +72,8 @@ A 1×10 pin header for the AD3's flying leads: GND, MCLK, BICK, LRCK, SDIN1, SDO
 ## 3.1 Supplies
 
 ```text
-J2 VBUS ── FB1 ──┬── C3 10µ ── C4 100n ── +5V ── op-amps, U2, R1, LED1
-                 └ (GND)
+J2-1 ── Q1 D→S ── FB1 ── +5V ── C3 10µ, C4 100n ── GND;  +5V to the op-amps, U2, R1, R5
+Q1 gate ── GND
 +5V ── U2 LP5907-3.3 (EN tied to IN; C5 1µ in, C6 1µ out) ── AVDD
 AVDD ── C7 100n ── C8 10µ, at pin 18 ── GND
 AVDD ── R6 0Ω ── VREFH (pin 21) ── C9 100n ── C10 10µ ── VREFL (pin 20) ── GND
@@ -82,6 +84,7 @@ VCOM  (pin 17) ── C14 2.2µ ── VSS1         no other load
 +5V ── R5 1k ── LED1 ── GND                power indicator
 ```
 
+- **Q1**, an AO3401A, is the reverse-polarity protection. Connected the right way, its body diode conducts first, then its gate, held at ground, turns it fully on at about −5V V_GS: some 60mΩ, a few millivolts at 40mA. Reversed, the body diode is off and so is the channel. Its V_GS limit, ±12V, is above anything the board survives.
 - **AVDD.** The LP5907 is a low-noise regulator, about 10µV RMS. AVDD draws 20–30mA. The datasheet's application circuit puts 0.1µF and 10µF on AVDD and on VREFH, with VREFH tied to AVDD and VREFL to analog ground (its §10, Figures 45 and 46). R6 is a 0Ω link so that a small resistor can be tried there if supply noise on VREFH shows.
 - **TVDD** is the codec's digital interface and the input to its internal 1.2V LDO, 1.7–3.6V. It comes from Tiliqua's 3.3V, so the codec's logic levels match the FPGA's.
 - **Grounds.** VSS1, VSS2, VREFL and the exposed pad all go to the one ground plane, as the datasheet requires ("VSS1 and VSS2 must be connected to the same analog ground plane"). Do not split the plane.
@@ -183,7 +186,7 @@ So channel 1 would clip its own ADC if the driver ran at full scale. It never do
 
 # 6. Bill of Materials
 
-JLCPCB assembles the SMD parts. The through-hole connectors, J1, J3, J4 and J5, are hand-soldered. "Basic" parts carry no JLCPCB setup fee; "extended" ones carry a small fee each.
+JLCPCB assembles the SMD parts. The through-hole connectors, J1 to J5, are hand-soldered. The schematic carries each SMD part's LCSC number as an `LCSC` field, for JLCPCB's BOM. "Basic" parts carry no JLCPCB setup fee; "extended" ones carry a small fee each.
 
 | Ref | Value | Package | LCSC | Type | Stock 2026-11-29 |
 |---|---|---|---|---|---|
@@ -191,12 +194,11 @@ JLCPCB assembles the SMD parts. The through-hole connectors, J1, J3, J4 and J5, 
 | U2 | LP5907MFX-3.3/NOPB (TI) | SOT-23-5 | C80670 | extended | 4,054 |
 | U3, U4 | TLV9062IDR (TI) | SOIC-8 | C398355 | extended | 144,478 |
 | D101, D102, D201, D202 | BAT54S,215 | SOT-23 | C47546 | extended | 244,687 |
-| J2 | TYPE-C-31-M-12 | SMD | C165948 | extended | 385,123 |
+| Q1 | AO3401A | SOT-23 | C15127 | basic | 803,190 |
 | FB1, FB2 | BLM18PG221SN1D | 0603 | C80165 | extended | 154,527 |
 | Rn01, Rn02, Rn11, Rn12 | 0Ω (two-pair) | 0603 | C21189 | basic | |
 | | 1kΩ 0.1% (one-pair) | 0603 | C110776 | extended | 814,345 |
 | R1, R2, R7, R8, Rn08, Rn09, Rn10 | 10kΩ 1% | 0603 | C25804 | basic | |
-| R3, R4 | 5.1kΩ 1% | 0603 | C23186 | basic | |
 | Rn07 | 5.1kΩ 1% | 0603 | C23186 | basic | |
 | R14, R15 | 4.7kΩ 1% | 0603 | C23162 | basic | |
 | Rn06 | 100kΩ 1% | 0603 | C25803 | basic | |
@@ -215,14 +217,15 @@ JLCPCB assembles the SMD parts. The through-hole connectors, J1, J3, J4 and J5, 
 | Cn06, Cn07 | 100pF 50V C0G | 0603 | C14858 | basic | |
 | LED1 | green, KT-0603G | 0603 | C12624 | extended | 133,225 |
 | J1 | 2×6 header, 2.54mm, male, vertical | THT | hand-fitted | | |
-| J3, J4 | 5-way pluggable terminal, 3.5mm, with plugs | THT | hand-fitted | | |
+| J2 | 2-way screw terminal, 3.5mm | THT | hand-fitted | | |
+| J3, J4 | 5-way screw terminal, 3.5mm | THT | hand-fitted | | |
 | J5 | 1×10 header, 2.54mm | THT | hand-fitted | | |
 
 The coupling capacitors in the signal path, Cn01, Cn02 and Cn04, are X7R ceramics. Little signal voltage appears across them at these impedances, so their voltage coefficient adds little distortion. Film capacitors are the upgrade if the measurements say otherwise.
 
 # 7. Bring-Up
 
-1. **Power alone, no J1.** 5V, AVDD 3.3V, VBIAS 2.5V, both legs of each driver at 2.5V.
+1. **Power alone, no J1.** The bench supply at 5.0V, limit 100mA: about 40mA drawn, +5V after Q1 within a few millivolts of the supply, AVDD 3.3V, VBIAS 2.5V, both legs of each driver at 2.5V.
 2. **On Tiliqua, J1 connected, before any gateware of ours.** TVDD 3.3V. Run a stock bitstream that does not use ex0; `xbeam-ex`, for one, expects expansion boards there.
 3. **Clocks and I²C.** With a test bitstream: MCLK 12.288MHz, BICK, LRCK 48kHz on J5, and the codec acknowledging 0x10.
 4. **Loopback through the FPGA.** Each input to its own output, no USB, checked with a signal generator and the AD3.
@@ -236,8 +239,18 @@ The coupling capacitors in the signal path, Cn01, Cn02 and Cn04, are X7R ceramic
 - **USB.** Tiliqua's `xbeam-ex` build already exposes 12 in and 12 out over USB with expansion boards on ex0 and ex1; that, or the 32-channel `usb_audio` of handoff §5.5.1, carries this board's channels to portland.
 - **The PC side.** The board's channels arrive on Tiliqua's sound card, not the Digiface, on another clock. The bench tools take a device name and can run against it; `sbaudio` would need a second instance on Tiliqua's card alone. The game itself stays on the A32 until the converter board.
 
-# 9. Revision History
+# 9. The KiCad Project
 
-## 9.1 Rev 1
+`kicad/codec2/`, KiCad 9. `codec2.kicad_sch` is the root: J1, J5, the codec and its supplies, the 5V input, and the two channels as sheets. `channel.kicad_sch` is one channel, placed twice as `channel1` and `channel2`; its parts are numbered Rn01, Cn01 and so on, with n the channel, and its op-amp is U3 or U4 and its terminal J3 or J4. Nets are joined by labels rather than drawn wires. ERC is clean, and the netlist was checked against this document net by net.
+
+The codec's symbol, `AK4619VN`, is in `kicad/lib/switchboard.kicad_sym`, its pins from the datasheet's §5; the footprint is KiCad's `QFN-32-1EP_5x5mm_P0.5mm_EP3.7x3.7mm_ThermalVias`, for the package's 3.70mm pad (datasheet §11.1). Not yet done: the PCB.
+
+# 10. Revision History
+
+## 10.2 Rev 2
+
+— Mark's request, 2026-11-29: power from a bench supply on a screw terminal (§2.3), with reverse-polarity protection, Q1 (§3.1), instead of USB-C; R3 and R4, USB-C's CC resistors, are gone. The line terminals are plain screw terminals, the station boards' footprint. J1's footprint numbers its pads as PMOD does (§2.1). The schematic is drawn (§9).
+
+## 10.1 Rev 1
 
 — First version, Mark's request, 2026-11-29: one AK4619VN on Tiliqua's ex0 with eurorack-pmod's PMOD pinout; two channels with the receive and transmit front ends of handoff §5.3, every channel at the tap's gain; two-pair mode for the station boards as built and one-pair mode by restuffing; its own 5V from USB-C and a low-noise AVDD; parts from JLCPCB's library.

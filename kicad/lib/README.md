@@ -3,8 +3,9 @@
 Parts not in KiCad's stock libraries, shared by every project here.
 
 - `switchboard.kicad_sym` — symbols: HCPL-3700, SP721, XFMR_TY-311P, NME2412SC,
-  Olimex_ESP32-POE-ISO, B66208B1110T001, RLB1314-222KL.
-- `switchboard.pretty/` — footprints, one `.kicad_mod` each.
+  Olimex_ESP32-POE-ISO, B66208B1110T001, RLB1314-222KL, AK4619VN.
+- `switchboard.pretty/` — footprints, one `.kicad_mod` each. `PMOD_2x06_P2.54mm_Vertical`
+  is KiCad's 2×6 header with its pads numbered as a PMOD's: 1–6 in one row, 7–12 in the other.
 
 A downloaded symbol is imported into `switchboard.kicad_sym` and its file deleted;
 nothing else here is loaded.
