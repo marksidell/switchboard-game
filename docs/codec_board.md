@@ -2,7 +2,7 @@
 
 **Two-Channel Codec Prototype Board**
 
-*Rev 3. The changes in each revision are in §10.*
+*Rev 4. The changes in each revision are in §10.*
 
 A small board with one AK4619VN codec and two line channels, each with a receive path and a transmit path. It plugs into Tiliqua's ex0 expansion port and connects to two strips of a station board: the operator tap and an ordinary station. It is the prototype of `switchboard-v2-audio-io-handoff.md` §5.7, built to test the converter board's analog front end (§5.3 there) on real strips before the 32-channel board is laid out. This document is the design; the schematic is drawn in `kicad/codec2/` (§9). Nothing here has been built. Part numbers are JLCPCB's (LCSC) as listed on 2026-11-29, with stock that day; check them again before ordering.
 
@@ -180,7 +180,17 @@ So channel 1 would clip its own ADC if the driver ran at full scale. It never do
 
 ## 5.1 The Board
 
-- **Two layers**, a solid ground plane on the bottom, unbroken under the codec and the analog paths. Route on the top; where a trace must cross on the bottom, keep it short and away from the codec. About 60 × 50mm, four M3 holes.
+- **Four layers**, JLCPCB's standard 1.6mm stackup. About 60 × 50mm, four M3 holes.
+
+| Layer | Use |
+|---|---|
+| 1, top | parts and most routing |
+| 2 | ground, solid and unbroken: every top-layer trace has its return path directly beneath it |
+| 3 | supply pours: +5V under the op-amps and U2's input, AVDD under the codec's analog side and U2's output; ground everywhere else |
+| 4, bottom | crossings and what does not fit on the top; the rest filled with ground |
+
+  Layer 2 is the plane the codec's grounds go to (§3.1). Ground on layers 3 and 4 is stitched to it with vias around the board's edge and between the pours, every 5mm or so. No full +5V plane: the board's supplies are several and small, about 40mA in all, and a +5V plane next to the signal layer would couple the op-amps' supply currents into everything above it. A trace on layer 4 never runs under the codec or the analog paths unless it must.
+- **The 32-channel board** will need at least four layers; this one tries the same stackup.
 - **Digital on one side, analog on the other.** J1, the series resistors, J5 and the I²C pull-ups on the digital side, nearest the codec's pins 1–8 and 26–32. The input networks, drivers and J3/J4 on the other side, nearest pins 9–25. MCLK, the fastest edge, takes the shortest route from J1 and no route past the analog side.
 - **The exposed pad** to ground through a grid of vias.
 - **U2, the AVDD regulator,** next to the codec's AVDD pin, so AVDD is a short, wide trace that nothing else shares.
@@ -189,7 +199,7 @@ So channel 1 would clip its own ADC if the driver ran at full scale. It never do
 
 ## 5.2 Capacitors
 
-Every decoupling capacitor goes on the top, beside the pin it serves, with no via between them; its ground end takes its own via to the plane at the pad. The loop from the pin through the capacitor to ground and back is what to keep small. Where a pin has two, the 100nF is nearest and the larger one just behind it.
+Every decoupling capacitor goes on the top, beside the pin it serves, with no via between them; its ground end takes its own via to the layer 2 ground at the pad. The loop from the pin through the capacitor to ground and back is what to keep small. Where a pin has two, the 100nF is nearest and the larger one just behind it.
 
 | Capacitors | Where |
 |---|---|
@@ -275,6 +285,10 @@ The coupling capacitors in the signal path, Cn01, Cn02 and Cn04, are X7R ceramic
 The codec's symbol, `AK4619VN`, is in `kicad/lib/switchboard.kicad_sym`, its pins from the datasheet's §5; the footprint is KiCad's `QFN-32-1EP_5x5mm_P0.5mm_EP3.7x3.7mm_ThermalVias`, for the package's 3.70mm pad (datasheet §11.1). Not yet done: the PCB.
 
 # 10. Revision History
+
+## 10.4 Rev 4
+
+— Mark's request, 2026-12-01: four layers rather than two (§5.1): top for parts and routing, a solid ground plane under it, supply pours on layer 3 rather than a +5V plane, and the bottom for crossings, filled with ground.
 
 ## 10.3 Rev 3
 
