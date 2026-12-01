@@ -229,7 +229,7 @@ The signal-path capacitors are placed for the signal, not the supply:
 
 - **Cn03, 1nF,** straight across INnP and INnN at the codec's pins, after Rn04/Rn05, both legs the same length.
 - **Cn06 and Cn07, 100pF,** at the op-amp's own pins, inverting input to output, not at the far end of Rn07 or Rn10. The inverting input is the board's most sensitive node: keep R107/R207's receptacles beside UnA's pins 1 and 2, so that node stays a few millimetres long.
-- **Cn04** close to its AOUT pin, keeping the AOUT trace short and away from the digital side.
+- **Cn04 and Rn06** at UnA's pin 3. The node they share with it is held only by Rn06's 100kΩ, so it is the one to keep short; the AOUT trace before Cn04 is driven by the DAC's output and can run longer, over unbroken ground and away from the digital side.
 - **Cn01/Cn02, Cn05, Cn08/Cn09** in the flow of the signal; their placement is not critical beyond the matched pairs.
 
 Keep ceramic capacitors, the 0805s above all, a few millimetres clear of the screw terminals, the M3 holes and the board edge. Tightening a screw flexes the board, and a flexed ceramic capacitor can crack and short.
@@ -303,6 +303,8 @@ The codec's symbol, `AK4619VN`, is in `kicad/lib/switchboard.kicad_sym`, its pin
 — Mark's request, 2026-12-01: four layers rather than two (§5.1): top for parts and routing, a solid ground plane under it, supply pours on layer 3 rather than a +5V plane, and the bottom for crossings, filled with ground.
 
 — Mark's change, 2026-12-01: the line connectors J3 and J4 are 1×5 2.54mm pin headers, `Connector_Generic:Conn_01x05`, rather than screw terminals (§2.2). J2, the power input, stays a screw terminal. §9 records that the schematic is now drawn with wires. The TRS jack wiring for the bench test is in §2.2.
+
+— Mark's question, 2026-12-01: Cn04 and Rn06 go at the op-amp's input, not at the codec's AOUT pin (§5.2); the high-impedance node is the one to keep short.
 
 ## 10.3 Rev 3
 
