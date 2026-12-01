@@ -10,7 +10,7 @@ A small board with one AK4619VN codec and two line channels, each with a receive
 
 - **Codec.** One AK4619VN, the FPGA's clock slave, configured over I²C. Two of its four ADC inputs and two of its four DAC outputs are used. The other two of each are left unconnected, as the datasheet allows for unused pins (§5.3 there).
 - **Digital side.** A PMOD connector with eurorack-pmod's pinout, so Tiliqua's existing gateware finds the codec where it expects one (§2.1).
-- **Line side.** Two channels on screw terminals, each a receive pair and a transmit pair. The default stuffing suits the station boards as they are, with no rework (§2.2). The same board, restuffed, tests the one-pair wiring of handoff §5.2.
+- **Line side.** Two channels on 5-pin headers, each a receive pair and a transmit pair. The default stuffing suits the station boards as they are, with no rework (§2.2). The same board, restuffed, tests the one-pair wiring of handoff §5.2.
 - **Supplies.** Its own 5V from a bench supply for the output drivers, and a low-noise 3.3V regulator for the codec's analog supply. The PMOD's 3.3V powers only the codec's digital interface (§3.1).
 
 # 2. Connections
@@ -36,7 +36,7 @@ Tiliqua's documentation limits a PMOD's draw on its 3.3V to about 100mA. This bo
 
 ## 2.2 J3 and J4, the Line Terminals
 
-One 5-way screw terminal per channel, 3.5mm pitch, the 4Ucon footprint the station boards use: J3 for channel 1, J4 for channel 2.
+One 1×5 pin header per channel, 2.54mm, male and vertical: J3 for channel 1, J4 for channel 2. The leads from the strip end in a 1×5 2.54mm socket housing that plugs onto it.
 
 | Pin | Name | Two-pair mode (default) | One-pair mode |
 |---|---|---|---|
@@ -257,7 +257,7 @@ JLCPCB assembles the SMD parts. The through-hole parts are hand-soldered: the co
 | LED1 | green, KT-0603G | 0603 | C12624 | extended | 133,225 |
 | J1 | 2×6 header, 2.54mm, male, vertical | THT | hand-fitted | | |
 | J2 | 2-way screw terminal, 3.5mm | THT | hand-fitted | | |
-| J3, J4 | 5-way screw terminal, 3.5mm | THT | hand-fitted | | |
+| J3, J4 | 1×5 pin header, 2.54mm, male, vertical | THT | hand-fitted | | |
 | J5 | 1×10 header, 2.54mm | THT | hand-fitted | | |
 
 The coupling capacitors in the signal path, Cn01, Cn02 and Cn04, are X7R ceramics. Little signal voltage appears across them at these impedances, so their voltage coefficient adds little distortion. Film capacitors are the upgrade if the measurements say otherwise.
@@ -280,7 +280,7 @@ The coupling capacitors in the signal path, Cn01, Cn02 and Cn04, are X7R ceramic
 
 # 9. The KiCad Project
 
-`kicad/codec2/`, KiCad 9. `codec2.kicad_sch` is the root: J1, J5, the codec and its supplies, the 5V input, and the two channels as sheets. `channel.kicad_sch` is one channel, placed twice as `channel1` and `channel2`; its parts are numbered Rn01, Cn01 and so on, with n the channel, and its op-amp is U3 or U4 and its terminal J3 or J4. Nets are joined by labels rather than drawn wires. ERC is clean, and the netlist was checked against this document net by net.
+`kicad/codec2/`, KiCad 9. `codec2.kicad_sch` is the root: J1, J5, the codec and its supplies, the 5V input, and the two channels as sheets. `channel.kicad_sch` is one channel, placed twice as `channel1` and `channel2`; its parts are numbered Rn01, Cn01 and so on, with n the channel, and its op-amp is U3 or U4 and its terminal J3 or J4. Mark redrew both sheets with wires, 2026-11-30. ERC is clean, and the netlist was checked against this document net by net.
 
 The codec's symbol, `AK4619VN`, is in `kicad/lib/switchboard.kicad_sym`, its pins from the datasheet's §5; the footprint is KiCad's `QFN-32-1EP_5x5mm_P0.5mm_EP3.7x3.7mm_ThermalVias`, for the package's 3.70mm pad (datasheet §11.1). Not yet done: the PCB.
 
@@ -289,6 +289,8 @@ The codec's symbol, `AK4619VN`, is in `kicad/lib/switchboard.kicad_sym`, its pin
 ## 10.4 Rev 4
 
 — Mark's request, 2026-12-01: four layers rather than two (§5.1): top for parts and routing, a solid ground plane under it, supply pours on layer 3 rather than a +5V plane, and the bottom for crossings, filled with ground.
+
+— Mark's change, 2026-12-01: the line connectors J3 and J4 are 1×5 2.54mm pin headers, `Connector_Generic:Conn_01x05`, rather than screw terminals (§2.2). J2, the power input, stays a screw terminal. §9 records that the schematic is now drawn with wires.
 
 ## 10.3 Rev 3
 
