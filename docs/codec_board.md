@@ -36,7 +36,7 @@ Tiliqua's documentation limits a PMOD's draw on its 3.3V to about 100mA. This bo
 
 ## 2.2 J3 and J4, the Line Terminals
 
-One 1×5 pin header per channel, 2.54mm, male and vertical: J3 for channel 1, J4 for channel 2. The leads from the strip end in a 1×5 2.54mm socket housing that plugs onto it.
+One 1×5 pin header per channel, 2.54mm, male and vertical: J3 for channel 1, J4 for channel 2.
 
 | Pin | Name | Two-pair mode (default) | One-pair mode |
 |---|---|---|---|
@@ -54,6 +54,18 @@ For the prototype use board 3, two-pair mode, with TASCAM DB25 breakout cables o
 |---|---|---|---|---|---|
 | 7 | the operator tap, A32 channel 23 | 1 | 15 | 3 | 16 |
 | 6 | station 22 | 2 | 4 | 17 | 5 |
+
+The breakouts end in TRS plugs, one per strip. Each channel takes two TRS jacks, one for the J104 breakout's plug and one for the J105 breakout's, with wires from the jacks to the header:
+
+| Header pin | Signal | Jack |
+|---|---|---|
+| 1 | RX+ | receive jack, tip: J104 breakout, plug 7 (J3) or 6 (J4) |
+| 2 | RX− | receive jack, ring |
+| 3 | TX+ | transmit jack, tip: J105 breakout, plug 7 (J3) or 6 (J4) |
+| 4 | TX− | transmit jack, ring |
+| 5 | G | both jacks' sleeves |
+
+Twist each jack's tip and ring wires together to the header, and keep them short and away from the PMOD ribbon. Pin 5 goes nowhere on the board until Rn13 is fitted (§3.5).
 
 This takes all of board 3 off the A32 while it lasts, so it is a bench test, not a game.
 
@@ -290,7 +302,7 @@ The codec's symbol, `AK4619VN`, is in `kicad/lib/switchboard.kicad_sym`, its pin
 
 — Mark's request, 2026-12-01: four layers rather than two (§5.1): top for parts and routing, a solid ground plane under it, supply pours on layer 3 rather than a +5V plane, and the bottom for crossings, filled with ground.
 
-— Mark's change, 2026-12-01: the line connectors J3 and J4 are 1×5 2.54mm pin headers, `Connector_Generic:Conn_01x05`, rather than screw terminals (§2.2). J2, the power input, stays a screw terminal. §9 records that the schematic is now drawn with wires.
+— Mark's change, 2026-12-01: the line connectors J3 and J4 are 1×5 2.54mm pin headers, `Connector_Generic:Conn_01x05`, rather than screw terminals (§2.2). J2, the power input, stays a screw terminal. §9 records that the schematic is now drawn with wires. The TRS jack wiring for the bench test is in §2.2.
 
 ## 10.3 Rev 3
 
