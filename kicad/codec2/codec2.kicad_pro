@@ -627,6 +627,14 @@
     [
       "a65fa5f6-185a-58d8-99f1-3d96107a1661",
       "Root"
+    ],
+    [
+      "cbe31d22-d868-5914-b5c7-22ae4be79577",
+      "channel1"
+    ],
+    [
+      "6b0fe508-515d-52af-9d25-d86f022d3b63",
+      "channel2"
     ]
   ],
   "text_variables": {}
