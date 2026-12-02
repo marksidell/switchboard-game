@@ -2,9 +2,9 @@
 
 **Two-Channel Codec Prototype Board**
 
-*Rev 4. The changes in each revision are in §10.*
+*Rev 5. The changes in each revision are in §10.*
 
-A small board with one AK4619VN codec and two line channels, each with a receive path and a transmit path. It plugs into Tiliqua's ex0 expansion port and connects to two strips of a station board: the operator tap and an ordinary station. It is the prototype of `switchboard-v2-audio-io-handoff.md` §5.7, built to test the converter board's analog front end (§5.3 there) on real strips before the 32-channel board is laid out. This document is the design; the schematic is drawn in `kicad/codec2/` (§9). Nothing here has been built. Part numbers are JLCPCB's (LCSC) as listed on 2026-11-29, with stock that day; check them again before ordering.
+A small board with one AK4619VN codec and two line channels, each with a receive path and a transmit path. It plugs into Tiliqua's ex0 expansion port and connects to two strips of a station board: the operator tap and an ordinary station. It is the prototype of `switchboard-v2-audio-io-handoff.md` §5.7, built to test the converter board's analog front end (§5.3 there) on real strips before the 32-channel board is laid out. This document is the design; the schematic and the PCB are in `kicad/codec2/` (§9). Nothing here has been built. Part numbers are JLCPCB's (LCSC) as listed on 2026-11-29 and checked again on 2026-12-02, all in stock.
 
 # 1. What the Board Does
 
@@ -192,16 +192,16 @@ So channel 1 would clip its own ADC if the driver ran at full scale. It never do
 
 ## 5.1 The Board
 
-- **Four layers**, JLCPCB's standard 1.6mm stackup. About 60 × 50mm, four M3 holes.
+- **Four layers**, JLCPCB's standard 1.6mm stackup. 67.3 × 55.1mm, four M3 holes.
 
 | Layer | Use |
 |---|---|
 | 1, top | parts and most routing |
 | 2 | ground, solid and unbroken: every top-layer trace has its return path directly beneath it |
-| 3 | supply pours: +5V under the op-amps and U2's input, AVDD under the codec's analog side and U2's output; ground everywhere else |
-| 4, bottom | crossings and what does not fit on the top; the rest filled with ground |
+| 3 | ground, poured round the supply traces: +5V, +3.3VA (AVDD), +3V3 and VBIAS, each a trace rather than a pour |
+| 4, bottom | crossings and what does not fit on the top; no pour: layer 3's ground lies 0.2mm above it |
 
-  Layer 2 is the plane the codec's grounds go to (§3.1). Ground on layers 3 and 4 is stitched to it with vias around the board's edge and between the pours, every 5mm or so. No full +5V plane: the board's supplies are several and small, about 40mA in all, and a +5V plane next to the signal layer would couple the op-amps' supply currents into everything above it. A trace on layer 4 never runs under the codec or the analog paths unless it must.
+  Layer 2 is the plane the codec's grounds go to (§3.1). No supply planes or pours: the supplies are small, about 40mA on +5V and 30mA on AVDD, a 0.5mm trace carries either, and each pin's fast current comes from its decoupling capacitors (§5.2). A supply's via to layer 3 is on the far side of the capacitors from the pin it feeds. Layers 2 and 3 are stitched by every ground via, including the decoupling capacitors' and the exposed pad's, with one beside each signal via, so a signal changing layers has its return path at hand, and a few more in the open areas. A trace on layer 4 never runs under the codec or the analog paths unless it must.
 - **The 32-channel board** will need at least four layers; this one tries the same stackup.
 - **Digital on one side, analog on the other.** J1, the series resistors, J5 and the I²C pull-ups on the digital side, nearest the codec's pins 1–8 and 26–32. The input networks, drivers and J3/J4 on the other side, nearest pins 9–25. MCLK, the fastest edge, takes the shortest route from J1 and no route past the analog side.
 - **The exposed pad** to ground through a grid of vias.
@@ -294,9 +294,15 @@ The coupling capacitors in the signal path, Cn01, Cn02 and Cn04, are X7R ceramic
 
 `kicad/codec2/`, KiCad 9. `codec2.kicad_sch` is the root: J1, J5, the codec and its supplies, the 5V input, and the two channels as sheets. `channel.kicad_sch` is one channel, placed twice as `channel1` and `channel2`; its parts are numbered Rn01, Cn01 and so on, with n the channel, and its op-amp is U3 or U4 and its terminal J3 or J4. Mark redrew both sheets with wires, 2026-11-30. ERC is clean, and the netlist was checked against this document net by net.
 
-The codec's symbol, `AK4619VN`, is in `kicad/lib/switchboard.kicad_sym`, its pins from the datasheet's §5; the footprint is KiCad's `QFN-32-1EP_5x5mm_P0.5mm_EP3.7x3.7mm_ThermalVias`, for the package's 3.70mm pad (datasheet §11.1). Not yet done: the PCB.
+The codec's symbol, `AK4619VN`, is in `kicad/lib/switchboard.kicad_sym`, its pins from the datasheet's §5; the footprint is KiCad's `QFN-32-1EP_5x5mm_P0.5mm_EP3.7x3.7mm_ThermalVias`, for the package's 3.70mm pad (datasheet §11.1). Its nine vias are drilled 0.2mm, so the board's minimum hole is 0.2mm.
+
+`codec2.kicad_pcb` is Mark's layout, 2026-12-02. DRC is clean and the board matches the schematic. The JLCPCB files are plot output, not tracked: Gerbers and separate PTH and NPTH drill files from `kicad-cli pcb export gerbers` and `export drill`, the placement file from `export pos`, and the BOM from `kicad-cli sch export bom`, with the parts that carry no LCSC number or are marked DNP left out. Those are J1–J5 and R107/R207, fitted by hand, and R103/R203 and R113/R213, not fitted.
 
 # 10. Revision History
+
+## 10.5 Rev 5
+
+— Mark's layout, 2026-12-02: the PCB is drawn (§9). Layer 3 is ground with the supplies as traces, not supply pours, and layer 4 has no pour (§5.1). Stitching is the ground vias themselves, one beside each signal via, not a 5mm grid. The board's size, and how the JLCPCB files are made (§9).
 
 ## 10.4 Rev 4
 
