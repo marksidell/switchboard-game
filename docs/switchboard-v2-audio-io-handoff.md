@@ -2,9 +2,9 @@
 
 **Version 2: Replacing the Audio I/O Hardware**
 
-*Rev 8. The changes in each revision are in §9.*
+*Rev 9. The changes in each revision are in §9.*
 
-A proposal for a second version of the game's audio hardware: a converter board of our own in place of the Ferrofish A32, driven by an FPGA that is itself the USB audio interface, so the RME Digiface goes too. It began in a design discussion on 2026-11-29 in a session that did not have the project's documents; Rev 2 checked it against them, Rev 3 moves the codecs off the line boards and works out the cabling and the analog front end, Rev 4 puts in the codec's datasheet figures, Rev 5 makes USB on the converter board the plan, with the Digiface stage set aside, Rev 6 prototypes on Tiliqua's expansion ports, Rev 7 records a trial build showing 32 channels of USB audio fit the ECP5-25K, and Rev 8 gives every channel the tap's output gain. Nothing here has been built or tested. Items marked UNVERIFIED are from recollection, not from a datasheet or a measurement, and need checking before any schematic work. The AK4619VN figures are from its datasheet, AKM 200900082-E-00 of 2021/06, read from a third-party copy (§References); check them against AKM's own before the schematic.
+A proposal for a second version of the game's audio hardware: a converter board of our own in place of the Ferrofish A32, driven by an FPGA that is itself the USB audio interface, so the RME Digiface goes too. It began in a design discussion on 2026-11-29 in a session that did not have the project's documents; Rev 2 checked it against them, Rev 3 moves the codecs off the line boards and works out the cabling and the analog front end, Rev 4 puts in the codec's datasheet figures, Rev 5 makes USB on the converter board the plan, with the Digiface stage set aside, Rev 6 prototypes on Tiliqua's expansion ports, Rev 7 records a trial build showing 32 channels of USB audio fit the ECP5-25K, Rev 8 gives every channel the tap's output gain, and Rev 9 adds a ninth codec for the loudspeaker. Nothing here has been built or tested. Items marked UNVERIFIED are from recollection, not from a datasheet or a measurement, and need checking before any schematic work. The AK4619VN figures are from its datasheet, AKM 200900082-E-00 of 2021/06, read from a third-party copy (§References); check them against AKM's own before the schematic.
 
 # 1. Why This Came Up
 
@@ -43,7 +43,7 @@ Nothing commercial matches the A32 on density, connectors and price together. Th
 
 # 5. The Proposed Architecture
 
-One converter board, a homemade A32: eight 4-channel codecs, the analog front ends, and an FPGA that clocks the codecs and talks ADAT to the Digiface. The line boards connect to it by one twisted pair per channel, two Cat5 cables per board.
+One converter board, a homemade A32: nine 4-channel codecs, eight for the circuits and one for the loudspeaker, the analog front ends, and an FPGA that clocks the codecs and is the USB interface (§5.5). The line boards connect to it by one twisted pair per channel, two Cat5 cables per board.
 
 ## 5.1 A Converter Board, Not Codecs on the Line Boards
 
@@ -93,7 +93,7 @@ pair (sec.) ══┤
 
 ## 5.4 Codecs and Their Control
 
-- Eight AKM AK4619VN, each a 4-channel 24-bit ADC with per-channel gain and a 4-channel 32-bit DAC, 8–192kHz, clock slave only, 32-pin QFN, a few dollars each at DigiKey. At 48kHz: ADC dynamic range 106dB and S/(N+D) 95dB typical, differential input; DAC dynamic range 108dB and S/(N+D) 91dB; interchannel isolation 105–110dB. All comfortably better than the −103dBFS floor and 74.6dB pilot-to-noise the detector was built on (§3).
+- Nine AKM AK4619VN, eight for the circuits and one for the loudspeaker (§5.5), each a 4-channel 24-bit ADC with per-channel gain and a 4-channel 32-bit DAC, 8–192kHz, clock slave only, 32-pin QFN, a few dollars each at DigiKey. At 48kHz: ADC dynamic range 106dB and S/(N+D) 95dB typical, differential input; DAC dynamic range 108dB and S/(N+D) 91dB; interchannel isolation 105–110dB. All comfortably better than the −103dBFS floor and 74.6dB pilot-to-noise the detector was built on (§3).
 - **Supplies.** AVDD, analog, 3.0–3.6V, 3.3V typical, about 20mA. TVDD, the digital interface and the input to an internal LDO, 1.7–3.6V, so 3.3V or 1.8V to match the FPGA's I/O bank, about 10mA. The LDO makes the 1.2V core itself and needs only its capacitor. The power-up order of AVDD and TVDD does not matter; PDN is held low until both are up. VCOM is an output at AVDD/2 and must not be loaded.
 - Run them in TDM mode: each codec carries its four channels on one data pin in each direction.
 - The Tiliqua and eurorack-pmod open hardware projects use the AK4619VN with an FPGA and have public gateware: a reference for register setup and the serial interface.
@@ -111,12 +111,13 @@ pair (sec.) ══┤
 
 ## 5.5 The FPGA and USB
 
-- The FPGA runs from one crystal and is the clock master for all eight codecs: MCLK 12.288MHz, BCLK 6.144MHz (4 channels × 32 bits × 48kHz), LRCK 48kHz. On one board these are short traces, not a cable.
-- **USB on the converter board.** The FPGA is a USB Audio Class 2 device, 32 in and 32 out at 48kHz, which Linux's `snd-usb-audio` drives with no driver of its own. 32 channels × 32 bits × 48kHz is about 49Mbit/s each way, so it must be USB 2.0 high speed; an FPGA's own pins manage only full speed, so the board carries a ULPI PHY (USB3320 or similar) beside it. The board is the clock master and the host follows it, through the asynchronous feedback endpoint UAC2 provides. The PC sees one card on one clock, as now; the channel map changes only where the Digiface's own pair was.
-- **No Digiface.** That removes the ADAT links and their gateware, and the question of whether the Digiface will slave to an ADAT input from Ubuntu. It also removes the loudspeaker's output on 33/34: the board needs one more DAC output, a ninth codec or a spare channel, and the audio program's monitor channel changes with it (`--monitor-ch`).
+- The FPGA runs from one crystal and is the clock master for all nine codecs: MCLK 12.288MHz, BCLK 6.144MHz (4 channels × 32 bits × 48kHz), LRCK 48kHz. On one board these are short traces, not a cable.
+- **USB on the converter board.** The FPGA is a USB Audio Class 2 device, 36 in and 36 out at 48kHz, which Linux's `snd-usb-audio` drives with no driver of its own. 36 channels × 32 bits × 48kHz is about 55Mbit/s each way, so it must be USB 2.0 high speed; an FPGA's own pins manage only full speed, so the board carries a ULPI PHY (USB3320 or similar) beside it. The board is the clock master and the host follows it, through the asynchronous feedback endpoint UAC2 provides. The PC sees one card on one clock, as now; the channel map changes only where the Digiface's own pair was.
+- **36 channels is the limit at 32-bit samples.** A high-speed isochronous packet carries at most 1024 bytes per 125µs microframe. At 48kHz that is 6 sample frames on average, but with the host following the board's clock a packet sometimes carries 7, and the endpoint must allow for it: 36 × 4 bytes × 7 = 1008 bytes fits, 37 channels does not. Beyond 36, the samples go as 24 bits, 3 bytes, for up to 48 channels; the codecs are 24-bit anyway. High-bandwidth endpoints, up to three packets per microframe, are the other way, if LUNA supports them, which is not checked.
+- **No Digiface.** That removes the ADAT links and their gateware, and the question of whether the Digiface will slave to an ADAT input from Ubuntu. It also removes the loudspeaker's output on 33/34. A ninth codec replaces it, Mark's choice, 2026-12-02, rather than giving up a trunk: the loudspeaker takes one of its four outputs, or two for stereo, and the rest of its outputs and inputs are spare. The loudspeaker stays in the one duplex stream on the board's clock; a separate USB DAC would be a second clock and a second stream. Its output needs a line driver, not the circuits' transformer front end. The audio program's monitor channel moves with it (`--monitor-ch`).
 - **Ground.** USB ground reaches the converter board. The line side is still isolated by the transformers.
 - **Not from scratch.** USB audio in an FPGA has been done in the open: adat-usb2-audio-interface, a 32-channel UAC2 interface on a Cyclone IV that enumerates on Linux, and Tiliqua, an ECP5 with an AK4619 and a high-speed USB PHY, whose `usb_audio` gateware borrows from it. Both are in Amaranth, on the LUNA USB core (§References).
-- **The FPGA as a module.** Soldiercrab, Tiliqua's FPGA module, is sold on its own: the ECP5-25K, the ULPI PHY, 32MB of RAM and 16MB of flash, in an M.2 socket, needing only 3.3V and JTAG. On the converter board it would leave the hardest parts to solder, the FPGA and the PHY, already assembled and tested, and the prototype's gateware would carry over unchanged. A trial build says the 25K part is big enough (§5.5.1).
+- **The FPGA as a module.** Soldiercrab, Tiliqua's FPGA module, is sold on its own: the ECP5-25K, the ULPI PHY, 32MB of RAM and 16MB of flash, in an M.2 socket, needing only 3.3V and JTAG. On the converter board it would leave the hardest parts to solder, the FPGA and the PHY, already assembled and tested, and the prototype's gateware would carry over unchanged. A trial build says the 25K part is big enough (§5.5.1). Its M.2 edge carries 47 user I/O at 3.3V, JTAG apart (Soldiercrab R3's map in Tiliqua's `platform.py`); nine codecs over SPI need 34: SDIN, SDOUT and a chip select each, MCLK, BICK, LRCK, the SPI clock and two data lines, and PDN.
 - **The fallback** is an off-the-shelf XMOS xcore.ai 32×32 UAC2 board, with TDM to the codecs, if the USB gateware proves too much.
 - **The Digiface stage, set aside at Rev 5.** Rev 1 to Rev 4 put four ADAT optical links to the existing Digiface first, which kept the PC side unchanged but needed an ADAT transmitter and receiver ×4 and the Digiface slaved to an ADAT input. It stays possible: the codec half of the board is the same either way.
 
@@ -195,12 +196,12 @@ On cost alone, no: the A32 and the Digiface are owned, and the game is not for s
 4. Crosstalk and ring clicks through Cat5 (§5.2), measured on one cable before committing to it.
 5. What happens on loss of USB, or of the host: the DACs muted (§5.3).
 6. The FPGA part and package, including whether it can be hand-assembled.
-7. The loudspeaker output (§5.5).
+7. The loudspeaker output: settled at Rev 9, a ninth codec (§5.5).
 
 # 8. Rough Cost (Prices Seen 2026-11-29)
 
 - Today: Ferrofish A32 Pro $2,999 + RME Digiface USB $629.
-- v2: 8 or 9 codecs, 32 op-amp drivers, an FPGA, a USB PHY, a converter PCB, four DB25-to-RJ45 adapters and eight Cat5 cables. Parts only, an estimate and not a quote; or an XMOS board in place of the FPGA and PHY.
+- v2: 9 codecs, 32 op-amp drivers and the loudspeaker's, an FPGA, a USB PHY, a converter PCB, four DB25-to-RJ45 adapters and eight Cat5 cables. Parts only, an estimate and not a quote; or an XMOS board in place of the FPGA and PHY.
 - The prototype: a dev board and a small assembled codec board.
 
 **References**
@@ -221,6 +222,10 @@ On cost alone, no: the A32 and the Digiface are owned, and the game is not for s
 - Coolaudio V1402 datasheet (ADAT decoder, fallback): https://www.coolaudio.com/docs/COOLAUDIO_V1402_DATASHEET.pdf
 
 # 9. Revision History
+
+## 9.9 Changes in Rev 9
+
+— The loudspeaker output, Mark's question, 2026-12-02 (§5.5, open question 7): a ninth codec, not a trunk given up, so the board has 36 channels each way. 36 is the most a high-speed isochronous packet carries at 32-bit samples, allowing for 7 frames in a microframe; 24-bit samples raise it to 48. Soldiercrab's edge has 47 user I/O, and nine codecs need 34. The board's description at the head of §5 no longer says the FPGA talks ADAT to the Digiface, left over from before Rev 5.
 
 ## 9.8 Changes in Rev 8
 
