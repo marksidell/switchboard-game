@@ -2,9 +2,9 @@
 
 **Version 2: Replacing the Audio I/O Hardware**
 
-*Rev 9. The changes in each revision are in §9.*
+*Rev 10. The changes in each revision are in §9.*
 
-A proposal for a second version of the game's audio hardware: a converter board of our own in place of the Ferrofish A32, driven by an FPGA that is itself the USB audio interface, so the RME Digiface goes too. It began in a design discussion on 2026-11-29 in a session that did not have the project's documents; Rev 2 checked it against them, Rev 3 moves the codecs off the line boards and works out the cabling and the analog front end, Rev 4 puts in the codec's datasheet figures, Rev 5 makes USB on the converter board the plan, with the Digiface stage set aside, Rev 6 prototypes on Tiliqua's expansion ports, Rev 7 records a trial build showing 32 channels of USB audio fit the ECP5-25K, Rev 8 gives every channel the tap's output gain, and Rev 9 adds a ninth codec for the loudspeaker. Nothing here has been built or tested. Items marked UNVERIFIED are from recollection, not from a datasheet or a measurement, and need checking before any schematic work. The AK4619VN figures are from its datasheet, AKM 200900082-E-00 of 2021/06, read from a third-party copy (§References); check them against AKM's own before the schematic.
+A proposal for a second version of the game's audio hardware: a converter board of our own in place of the Ferrofish A32, driven by an FPGA that is itself the USB audio interface, so the RME Digiface goes too. It began in a design discussion on 2026-11-29 in a session that did not have the project's documents; Rev 2 checked it against them, Rev 3 moves the codecs off the line boards and works out the cabling and the analog front end, Rev 4 puts in the codec's datasheet figures, Rev 5 makes USB on the converter board the plan, with the Digiface stage set aside, Rev 6 prototypes on Tiliqua's expansion ports, Rev 7 records a trial build showing 32 channels of USB audio fit the ECP5-25K, Rev 8 gives every channel the tap's output gain, Rev 9 adds a ninth codec for the loudspeaker, and Rev 10 records the plan for the board's layout. Nothing here has been built or tested. Items marked UNVERIFIED are from recollection, not from a datasheet or a measurement, and need checking before any schematic work. The AK4619VN figures are from its datasheet, AKM 200900082-E-00 of 2021/06, read from a third-party copy (§References); check them against AKM's own before the schematic.
 
 # 1. Why This Came Up
 
@@ -108,6 +108,55 @@ pair (sec.) ══┤
 - 3.3V or 1.8V for the codecs' TVDD and the FPGA's I/O bank that talks to them;
 - the FPGA's own core and auxiliary supplies;
 - the USB PHY's 3.3V and its own 1.8V or 1.2V, as its datasheet asks; USB's 5V is not used to power the board's audio.
+
+## 5.4.2 The Converter Board's Layout
+
+Mark's plan, 2026-12-03, worked out in discussion after codec2's layout (`codec_board.md`). Nothing is drawn yet.
+
+**The arrangement.** A grid of 9 rows by 4 channels, one row per codec. The codecs stand in a column at one end of their rows, beside the digital bus from the FPGA. Each row's RJ45 is at the far end, one jack per codec: four pairs, four channels, one Cat5 cable to a line board (§5.2). Digital stays on the FPGA side of the codecs, and analog stays on the jack side.
+
+- **With the jack at the far end, every signal flows the same way.** Channel 1, next to the codec, has the long run to the jack. Channel 4 has the long run from the codec. Every channel's total trace is about one row long. With the jack at the codec end, channel 4 would carry both long runs.
+- **The codec's pins suit it.** Sides 1 and 4 (pins 1–8, 25–32) are digital, and sides 2 and 3 are analog: inputs on pins 9–16, AOUTs on 22–25. Turn each codec so sides 2 and 3 face its channels. AOUT2R, pin 25, is the exception, at the corner of side 4.
+- **Considered and not taken:**
+  - The codec in the middle of its row, two channels each side. The connector runs remove most of the saving, and the FPGA's traces to the codec would have to cross channels.
+  - Each channel as a lane running straight from codec to jack. That needs about 0.75" a lane, which puts the board at about two feet across.
+
+**Crosstalk.** The codec's traces pass through the sections of the channels between it and the jack. Five rules make that safe:
+
+1. **Six layers.**
+
+   | Layer | Use |
+   |---|---|
+   | L1 | Parts |
+   | L2 | GND |
+   | L3 | Analog pass-through |
+   | L4 | GND |
+   | L5, L6 | Supplies, digital, crossings |
+
+   A trace on L3 is shielded from the parts above by L2 and from the digital below by L4. Running under another channel's section in plan view is fine wherever solid ground lies between the layers. Never put a digital trace and an analog trace on adjacent layers without ground between them.
+2. **A corridor.**
+   - Reserve a strip along one side of each row on L3 for the pass-through bundle.
+   - Keep it clear of vias, except where a channel's traces leave it at that channel's section.
+   - Put a ground strip, stitched with vias, between rows.
+3. **Spacing, not guard traces.**
+   - Keep each receive pair tight and the same length, so what couples in is common-mode and the codec's differential input rejects it.
+   - Keep one channel's traces about 3× the height to the plane away from the next channel's: about 0.6mm at 0.2mm dielectric (check JLC's 6-layer stackup). The single-ended AOUTs are the likelier aggressors and get the most room.
+   - A GND pour on L3 fills every gap wide enough. Set it to remove islands, and add a ground via wherever a long fill strip has none. A guard trace costs about the same width and needs its own vias.
+4. **A ground via beside every signal via.** A signal that changes layer moves its return current between planes, and that via is the return current's path.
+5. **Low impedance on the long runs.**
+   - Each long run should be a driven node, as on codec2: AOUT from the codec's output, and the receive pair from the line side.
+   - The high-impedance parts stay at each channel's section: Cn04 and Rn06 at the op-amp input, and the receive network's resistors.
+   - Rough scale: adjacent traces 10cm long have about 5pF between them. Into a 10kΩ node that is about −60dB at 3kHz and −44dB at 20kHz.
+
+**Other details:**
+
+- **At the jack, use the T568B pair order** (1-2, 3-6, 4-5, 7-8), so standard patch cables work. Pair 4-5 sits inside 3-6, so one crossing at each jack is unavoidable: make it a short hop on another layer, with its ground via. The codec's corner fan-out is the other unavoidable crossing.
+- **MCLK, 12.288MHz,** runs the length of the codec column to nine loads.
+  - Route it on an inner layer between grounds.
+  - Fit a series resistor at the FPGA, as R12 on codec2.
+  - Or drive it from several FPGA pins, one per group of codecs: there are 13 spare (§5.5).
+- **The supply.** A driver at full scale into a line pulls a few mA from 5V. Give each channel its own decoupling, and a short path to a wide supply trace or pour.
+- **Measure first.** On codec2, drive channel 1's transmit at full scale and read channel 2's receive. Its traces are short, so this is the floor set by the codec and front end. It tells how much isolation the long runs need.
 
 ## 5.5 The FPGA and USB
 
@@ -222,6 +271,10 @@ On cost alone, no: the A32 and the Digiface are owned, and the game is not for s
 - Coolaudio V1402 datasheet (ADAT decoder, fallback): https://www.coolaudio.com/docs/COOLAUDIO_V1402_DATASHEET.pdf
 
 # 9. Revision History
+
+## 9.10 Changes in Rev 10
+
+— The converter board's layout, Mark's plan, 2026-12-03 (§5.4.2, new): 9 rows of 4 channels, the codec at one end of each row and its RJ45 at the other; six layers with the analog pass-through on L3 between ground planes; spacing and a ground pour rather than guard traces; a ground via beside every signal via; the long runs at low impedance; T568B at the jacks; MCLK along the codec column. A crosstalk measurement on codec2 first.
 
 ## 9.9 Changes in Rev 9
 
