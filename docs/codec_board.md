@@ -2,7 +2,7 @@
 
 **Two-Channel Codec Prototype Board**
 
-*Rev 5. The changes in each revision are in §10.*
+*Rev 6. The changes in each revision are in §10.*
 
 A small board with one AK4619VN codec and two line channels, each with a receive path and a transmit path. It plugs into Tiliqua's ex0 expansion port and connects to two strips of a station board: the operator tap and an ordinary station. It is the prototype of `switchboard-v2-audio-io-handoff.md` §5.7, built to test the converter board's analog front end (§5.3 there) on real strips before the 32-channel board is laid out. This document is the design; the schematic and the PCB are in `kicad/codec2/` (§9). Nothing here has been built. Part numbers are JLCPCB's (LCSC) as listed on 2026-11-29 and checked again on 2026-12-02, all in stock.
 
@@ -274,14 +274,48 @@ JLCPCB assembles the SMD parts. The through-hole parts are hand-soldered: the co
 
 The coupling capacitors in the signal path, Cn01, Cn02 and Cn04, are X7R ceramics. Little signal voltage appears across them at these impedances, so their voltage coefficient adds little distortion. Film capacitors are the upgrade if the measurements say otherwise.
 
-# 7. Bring-Up
+# 7. Bring-Up and Test Plan
 
-1. **Power alone, no J1.** The bench supply at 5.0V, limit 100mA: about 40mA drawn, +5V after Q1 within a few millivolts of the supply, AVDD 3.3V, VBIAS 2.5V, both legs of each driver at 2.5V.
-2. **On Tiliqua, J1 connected, before any gateware of ours.** TVDD 3.3V. Run a stock bitstream that does not use ex0; `xbeam-ex`, for one, expects expansion boards there.
-3. **Clocks and I²C.** With a test bitstream: MCLK 12.288MHz, BICK, LRCK 48kHz on J5, and the codec acknowledging 0x10.
-4. **Loopback through the FPGA.** Each input to its own output, no USB, checked with a signal generator and the AD3.
-5. **USB.** The board's channels on portland as part of Tiliqua's USB sound card.
-6. **The strips.** Two-pair mode on board 3, and the checks in handoff §5.7: noise floor, level, THD and crosstalk with `pilot_loopback_test`; the tap's tone out with headroom and back unclipped; the pilot detector's purity check; ring clicks with a station rung.
+In order. Each step needs the one before it. Write down what each step finds, the numbers as measured, beside the step.
+
+**On arrival.** The finish is OSP, which solders well for a few months, so fit the through-hole parts soon: J1 to J5, and the Mill-Max receptacles for R107 and R207 with 5.1kΩ in them.
+
+1. **Power alone, no J1.** The bench supply at 5.0V, limit 100mA.
+   - About 40mA drawn.
+   - +5V after Q1 within a few millivolts of the supply.
+   - AVDD 3.3V, VBIAS 2.5V, both legs of each driver at 2.5V.
+2. **The PMOD cable, checked before it carries power.** A 2×6 IDC ribbon, 15cm at most, with a double-male header at the ex0 end if ex0 is female. Unkeyed headers let a socket go on turned 180°, which swaps pin 1 with pin 12 and puts 3.3V on a signal. Mark the ribbon's stripe as pin 1 at both ends, and with Tiliqua unpowered, meter J1 pin 6 to ex0's 3.3V and J1 pin 5 to its ground.
+3. **On Tiliqua, J1 connected, before any gateware of ours.** TVDD 3.3V. Run a stock bitstream that does not use ex0; `xbeam-ex`, for one, expects expansion boards there.
+4. **Clocks and I²C.** With a test bitstream:
+   - MCLK 12.288MHz, BICK and LRCK 48kHz on J5.
+   - The codec acknowledges at 0x10.
+   - The registers read back as written (§8): ADC inputs differential, not eurorack-pmod's single-ended.
+5. **Loopback through the FPGA.** Each input to its own output, no USB, checked with a signal generator and the AD3.
+6. **USB.** The board's channels on portland as part of Tiliqua's USB sound card. The bench tools run against it by device name.
+7. **Channel to channel, no station board.** In two-pair mode, wire J3's TX+ and TX− (pins 3, 4) to J4's RX+ and RX− (pins 1, 2), and J4's TX to J3's RX, plus to plus, in short twisted pairs.
+   - **Level.** Driver full scale is +11.8dBu and the ADC's +8.2dBu at its lowest input gain, so set the input gain to −6dB and play at −10dBFS or lower. Above about −4dBFS the receiving ADC clips and its clamps conduct. That does no harm through the 220Ω, but it spoils the reading.
+   - **Gain end to end.** Expect −10dBFS out to come back at about −6.4dBFS: the driver's +9.6dB less the ADC's 6dB more headroom at −6dB input gain. This also settles handoff §7 question 2. If the ADC's "±2.83Vpp" is per pin, the reading comes back about 6dB lower.
+   - **Noise floor and THD** of a whole path, with `pilot_loopback_test`.
+   - **Crosstalk.** Drive channel 1 only. Channel 2's receive carries the signal. Channel 1's own receive has no hybrid, so what it hears is the board's own transmit-to-receive crosstalk. Then the same with channel 2 driven. This is the floor the converter board's layout is designed against (handoff §5.4.2).
+   - Nothing here loads the driver: the far input is high-impedance. Drive into a line is step 8's.
+8. **The strips, two-pair mode,** on board 3 as today, with the A32's network: the checks in handoff §5.7.
+   - Noise floor, level, THD and crosstalk with `pilot_loopback_test`.
+   - The tap's tone out with headroom, and back unclipped.
+   - The pilot detector's purity check.
+   - Ring clicks with a station rung.
+9. **One pair, the converter board's cabling** (handoff §5.2). With Rn11/Rn12 still 0Ω, the driver must be kept off the pair by 1kΩ in each transmit leg, or it holds the pair and the receive hears only its own transmit. So fit matched axial 1kΩ resistors (0.1%, or 1% measured to match) in series with the TX wires, joined to RX at the far end: TX+ to RX+, TX− to RX−. The other choice is to restuff Rn11/Rn12 to 1kΩ. Three ways, changed by which D-subs are plugged:
+
+   | Plugged | TX series | What it is |
+   |---|---|---|
+   | J104 and J105, not joined | none | two-pair, step 8, the reference |
+   | J104 only, joined | 1kΩ a leg | one pair through the strip's Rx08/Rx09, no card rework |
+   | J104 and J105, joined | 1kΩ a leg | both pairs joined: 500Ω a leg on the strip |
+
+   In each, on a station strip and on the tap, measure:
+   - The receive level at the ADC.
+   - The transmit level at the line, or at the secondary for the tap.
+   - **The channel's own transmit at its ADC, against the far end's.** By estimate, one pair through 2kΩ on the strip makes this about 12dB worse than today: the ADC sits outside the strip's resistors, nearer the driver. The tap's own tone must still arrive unclipped, and the echo canceller has more to take out (`audio.md` §9.4). If it is too much, a hybrid on the converter board subtracts a scaled copy of the driver, in an op-amp or digitally.
+   - By the same estimate, a station line loses about 5dB each way, the tap under 1dB.
 
 # 8. Gateware and Software
 
@@ -299,6 +333,10 @@ The codec's symbol, `AK4619VN`, is in `kicad/lib/switchboard.kicad_sym`, its pin
 `codec2.kicad_pcb` is Mark's layout, 2026-12-02. DRC is clean and the board matches the schematic. The JLCPCB files are plot output, not tracked: Gerbers and separate PTH and NPTH drill files from `kicad-cli pcb export gerbers` and `export drill`, the placement file from `export pos`, and the BOM from `kicad-cli sch export bom`, with the parts that carry no LCSC number or are marked DNP left out. Those are J1–J5 and R107/R207, fitted by hand, and R103/R203 and R113/R213, not fitted.
 
 # 10. Revision History
+
+## 10.6 Rev 6
+
+— The test plan, Mark's request, 2026-12-07 (§7, was Bring-Up). The PMOD cable checked before power. Channel to channel with no station board, at −10dBFS and −6dB input gain, for gain end to end, the ADC full-scale question and the board's own crosstalk. One pair to a station board without reworking the strips, through 1kΩ added in each transmit leg: three ways, by which D-subs are plugged. The own-transmit-to-far-end ratio is the measurement that matters there. Fit the through-hole parts soon after the boards arrive, for the OSP finish.
 
 ## 10.5 Rev 5
 
