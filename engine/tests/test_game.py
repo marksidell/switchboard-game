@@ -1389,3 +1389,72 @@ async def test_a_shuffled_scenario_call_waits_for_a_trunk(tmp_path):
     assert any(c.scene == pizza.id for c in g.slots), "and rings in once a trunk is free"
     await g.stop("stop")
     await sess.close()
+
+
+async def test_the_loudspeaker_follows_her_key(tmp_path):
+    """§9.1: the loudspeaker goes to the calling line of the call her key went
+    on at last, once it has stayed there FOLLOW_DWELL: back to a caller on
+    hold, a called line too, but not a key thrown and dropped in passing, nor
+    a call still signalling, which its answer moves."""
+    b, link, g, sess = await build_game(tmp_path, pace="manual")
+    await g.start()
+    watch = asyncio.create_task(g.watch_clients())
+    await asyncio.sleep(0)                         # its watch registered
+    ops = [sc for sc in g.gs.scenes.values()
+           if sc.shape == "to_operator" and sc.from_station is not None]
+    a = next(sc for sc in g.gs.scenes.values()
+             if sc.from_station is not None and sc.to_station is not None)
+    c = next(sc for sc in ops if sc.from_station not in (a.from_station, a.to_station))
+    ca = Call(slot=1, number=1, scene=a.id, from_line=a.from_line, to_line=a.to_line,
+              stage="talking")
+    cc = Call(slot=2, number=2, scene=c.id, from_line=c.from_line, to_line=c.to_line,
+              stage="request")
+    await g.slots.open(ca)
+    await g.slots.open(cc)
+    dwell = game_mod.FOLLOW_DWELL * HOLD / game_mod.Board.HOLD
+    src = lambda s: ("audio/monitor/source/set", s) in link.sent
+
+    async def key(circuit: str, on: bool) -> None:
+        await b.update(f"{circuit}/op", "on" if on else "off")
+        await asyncio.sleep(0)
+
+    sa, sc_ = f"station/{a.from_station}", f"station/{c.from_station}"
+    await key(sc_, True)
+    await asyncio.sleep(dwell * 3)
+    assert src(sc_), "back to a caller on hold, the loudspeaker follows"
+    assert f"monitor: {c.from_line}" in link.state_v.get("game/log", "")
+    await key(sc_, False)
+    await key(f"station/{a.to_station}", True)
+    await asyncio.sleep(dwell * 3)
+    assert src(sa), "on a call's called line, it goes to that call's calling line"
+    await key(f"station/{a.to_station}", False)
+    n = len(link.sent)
+    await key(sc_, True)
+    await asyncio.sleep(dwell / 3)
+    await key(sc_, False)
+    await asyncio.sleep(dwell * 3)
+    assert ("audio/monitor/source/set", sc_) not in link.sent[n:], "a key dropped within the dwell moves nothing"
+    await key(sa, True)                            # on A; B keyed a moment, then let go
+    await asyncio.sleep(dwell * 3)
+    n = len(link.sent)
+    await key(sc_, True)
+    await asyncio.sleep(dwell / 3)
+    await key(sc_, False)
+    await asyncio.sleep(dwell * 3)
+    assert not any(k == "audio/monitor/source/set" for k, _ in link.sent[n:]), \
+        "two pairs keyed for a moment: it stays where it was"
+    n = len(link.sent)
+    await key(sc_, True)                           # both held: the latest wins
+    await asyncio.sleep(dwell * 3)
+    assert ("audio/monitor/source/set", sc_) in link.sent[n:], "two calls held: the one joined last"
+    await key(sa, False)
+    await key(sc_, False)
+    cc.stage = "signalling"
+    n = len(link.sent)
+    await key(sc_, True)
+    await asyncio.sleep(dwell * 3)
+    assert not any(k == "audio/monitor/source/set" for k, _ in link.sent[n:]), \
+        "a call still signalling is left to its answer"
+    watch.cancel()
+    await g.stop("stop")
+    await sess.close()

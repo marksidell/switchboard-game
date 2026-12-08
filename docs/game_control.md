@@ -2,7 +2,7 @@
 
 **Game Control and the Status Page**
 
-*Rev 132. The changes in each revision are in §15.*
+*Rev 133. The changes in each revision are in §15.*
 
 # 1. Overview
 
@@ -523,21 +523,23 @@ Here he is the cast member `lenny`, recorded. `freecall: lenny:` carries his rec
 
 ## 9.1 What It Carries
 
-The loudspeaker carries one receive channel, chosen by the game program with `audio/monitor/source/set` (audio.md §10.3). The game program points it at the calling line of the call the operator most recently answered, and leaves it there until she answers another.
+The loudspeaker carries one receive channel, chosen by the game program with `audio/monitor/source/set` (audio.md §10.3). The game program points it at the calling line of the call the operator is on: the one she answered last, or went back to last.
 
-**When.** The operator answers a call when its calling circuit's `op` goes on while the call is in `signalling` — and, for a call from outside, its trunk is seized, since a rear cord in the trunk lets her be heard there without seizing it: that is the event that takes the call out of `signalling` (§3.2). At that moment the game program publishes `monitor/source/set` with the calling circuit's id. For a call from a station that is the station, such as `station/11`. For a call from outside it is the trunk that rang in, such as `trunk/3`. It does not change the source at any other point in the call. It does not change it when the operator bridges onto a call already past `signalling`, to listen in or to go back to a caller, since that is not an answer.
+**When.** The operator answers a call when its calling circuit's `op` goes on while the call is in `signalling` — and, for a call from outside, its trunk is seized, since a rear cord in the trunk lets her be heard there without seizing it: that is the event that takes the call out of `signalling` (§3.2). At that moment the game program publishes `monitor/source/set` with the calling circuit's id. For a call from a station that is the station, such as `station/11`. For a call from outside it is the trunk that rang in, such as `trunk/3`.
+
+**Following her key.** After the answer the loudspeaker follows the operator. When her key goes on at a line of a call already answered, its calling line or the line it is put through to, and stays on there for 0.5s, the loudspeaker goes to that call's calling line. That covers going back to a caller on hold (§3.3), going back to a caller in the routing, and listening in on a conversation. The latest key counts: with her headset on two calls, the one she joined last, 0.5s after she joined it. A key thrown and dropped within 0.5s moves nothing, nor does a key let go within it on the way to another, so the 170ms of two pairs keyed in passing (§4) does not move it. The release counts from the message that her key went, not after the 1s a line's `op` going off is held (§4). A line that cannot hear, `peer` `"deaf"` or `"ambiguous"`, is judged once it hears again, at most 5s later. A key on a line in no answered call moves nothing, and a call still `signalling` is left to its answer. A free call is followed the same way, with its peer boost (§8). Mark's report, 2026-12-07: in the panic, using hold, a call to the front desk stayed on the loudspeaker while he talked to a caller he had gone back to, until his next answer.
 
 **Why at the answer.** Before the answer the calling line carries nothing worth hearing. A calling station is off-hook and silent. A calling trunk has been rung, and its ring relay put a click on its channel at the start and end of the burst (trunk §8.1.1). Waiting for the answer also keeps the audience on the current conversation until the operator actually leaves it for the next caller. Mark's first proposal switched at the start of the call. He changed it to the answer on 2026-09-24 for these reasons.
 
 **What the audience hears.** The calling line's receive channel carries the caller's side at full strength, since the interface has no hybrid (station §8.4). It carries the operator while she is bridged to the line, and the called party once the cord connects them. So one source carries the request, the operator's reply and the conversation. A call to the operator, and a busy scene where the operator goes back to the caller, are heard the same way. An outgoing call's ringback and busy tone reach the caller through the cord, and the audience hears them when the caller would.
 
-**Which call.** Only the most recent answer counts. In auto pacing the next call can arrive while the current one is talking (§5.2); in listen it cannot. When the operator answers it, the audience leaves the current conversation for the new request. An `after:` scene is a call like any other and moves the loudspeaker when it is answered.
+**Which call.** The call she is on counts. In auto pacing the next call can arrive while the current one is talking (§5.2); in listen it cannot. When the operator answers it, the audience leaves the current conversation for the new request, and comes back to it if she does. An `after:` scene is a call like any other and moves the loudspeaker when it is answered.
 
 **Start and stop.** When a game starts, and when it stops for any reason (§2), the game program publishes `monitor/source/set` `"tap"`. A monitor diagnostic moves it too, and ends when anything else moves it (§11.4). Between games the loudspeaker carries the operator tap as it always has. The audio program also returns to the tap by itself if it loses the game program (audio.md §13.2).
 
 **The peer boost**. With each new source the game program publishes `audio/monitor/peer/set` just before it (audio.md §10.8): `"auto"`, the audio program's measurement, for every move but a free call's answer, which sends `"6"` (§8).
 
-**What the game program does not do.** It does not set the monitor's gain, which is a bench and installation setting, and it does not turn the monitor on or off. It publishes a new source only on an answer, a start or a stop, and does not wait for the echo. The page shows the echo (§11.1).
+**What the game program does not do.** It does not set the monitor's gain, which is a bench and installation setting, and it does not turn the monitor on or off. It publishes a new source only on an answer, on following her key, which sends nothing when the source is already that line, and at a start or a stop. It does not wait for the echo. The page shows the echo (§11.1).
 
 The log records each move as `monitor: <calling line>` against the call's number, using script.yml's line name, as the other call events do.
 
@@ -833,6 +835,12 @@ Before step 1: the certificate is issued (`host/README.md`, "The certificate"), 
 - **Screen wake lock** (§11.3). Possible now that the page is served over HTTPS: the page would hold a wake lock while `run` is on, and Auto-Lock could stay on. Whether it holds reliably for a Home Screen page on the iPad's iOS version is to be tried before it replaces the Auto-Lock instruction.
 
 # 15. Revision History
+
+## 15.133 Changes in Rev 133
+
+— The loudspeaker follows the operator's key (§9.1), Mark's report and decision, 2026-12-07. In the panic, putting callers on hold, he went back to room 404 at 20:53:13 and the loudspeaker stayed on room 403's call to the front desk until his next answer, at 20:53:38; the same at 20:50:14 with room 101. It moved only on an answer, and going back to a caller was not one. Now it goes to the calling line of the call her key went on at last, once the key has stayed there 0.5s.
+
+— Code consequence for Claude Code, made the same day: `_follow_op()` and `_line_of()` in `game.py`, started from `_on_change()` on a circuit's `op` going on, with `FOLLOW_DWELL`; `Board.falling()`, so a key let go within the dwell counts though its `op` is still held; `monitor()` remembers the source, and following her key sends nothing when it is already that line; `test_the_loudspeaker_follows_her_key`. No topic changes.
 
 ## 15.132 Changes in Rev 132
 

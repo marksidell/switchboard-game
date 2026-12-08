@@ -115,6 +115,11 @@ class Board:
     def on(self, key: str) -> bool:
         return self._v.get(key) == "on"
 
+    def falling(self, key: str) -> bool:
+        """A `peer` gone empty or an `op` gone off, held (§4): the last
+        message said it went, and the value has not yet followed."""
+        return key in self._held
+
     def changed_at(self, key: str) -> float:
         """time.monotonic() of the key's last change; 0.0 if it never has."""
         return self._changed.get(key, 0.0)

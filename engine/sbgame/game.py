@@ -35,12 +35,12 @@ import re
 import time
 
 from .board import Abandoned, Board, Change, LIVE_AUDIO, LIVE_CONTROL, Offline
-from .calls import N_SLOTS, Call, Reason, Slots, Tallies
+from .calls import N_SLOTS, Call, Reason, Slots, Stage, Tallies
 from .config import Config
 from .deck import Deck, Holding
 from .diag import TESTS, Diagnostics, kind_of
 from .flows import Ctx, FLOWS, Outcome, outside_to_station, to_operator
-from .freecall import FreeCalls
+from .freecall import FREE_PEER_DB, FreeCalls
 from .gamelog import GameLog
 from .pacing import PACES, Pacing
 from .link import Hw, Link
@@ -66,6 +66,11 @@ REORDER_AFTER = 4.0
 # again straight after.
 PUBLIC_ANSWER = 30.0
 PUBLIC_QUIET = 10.0
+# §9.1: the loudspeaker follows the operator's key to a call's line once it
+# has stayed there this long, so a key thrown and dropped in passing, or two
+# pairs keyed for a moment, does not move it.
+FOLLOW_DWELL = 0.5
+_OP = re.compile(r"^((?:station|trunk)/\d+)/op$")
 # What the player does at the board: a cord in or out (peer, op, a
 # trunk's seize), a digit dialled, a station rung. Not `hook`, which the game
 # itself drives, nor anything of the game's own.
@@ -142,6 +147,8 @@ class Game:
         self._lessons: list[str] = []   # the scenes a tutored game starts with
         self._to_tutor: asyncio.Task | None = None    # back to tutor when stopped
         self._public_watch: asyncio.Task | None = None  # the public line rung, stopped (§8.1)
+        self._follow: asyncio.Task | None = None      # the loudspeaker following her key (§9.1)
+        self._monitor_src = ""                        # the loudspeaker's source, as last set
         self._active_at = time.time()                 # the player's last act
         self._sweep: asyncio.Task | None = None       # a board sweep (§11.5)
         self._sweep_kind = ""
@@ -753,8 +760,63 @@ class Game:
             await self.diag.monitor_moved()
         try:
             await self.hw.monitor_source(source, peer)
+            self._monitor_src = source
         except Offline as e:
             log.warning("monitor source %s dropped: %s", source, e)
+
+    def _line_of(self, circuit: str) -> tuple[str, str, str, int | None] | None:
+        """§9.1: the call whose line `circuit` is, once answered: its calling
+        circuit, the peer boost, its name for the log and its number. A game
+        call or a free call; None for a line in no answered call."""
+        if self.running and self.slots is not None:
+            for call in self.slots:
+                if call.stage in ("", Stage.SIGNALLING):
+                    continue                      # the answer itself moves it
+                sc = self.gs.scenes.get(call.scene)
+                if sc is None:
+                    continue
+                caller = (f"station/{sc.from_station}" if sc.from_station is not None
+                          else call.trunk)
+                lines = {caller}
+                if sc.to_station is not None:
+                    lines.add(f"station/{sc.to_station}")
+                if sc.from_station is not None and call.trunk:
+                    lines.add(call.trunk)
+                if caller and circuit in lines:
+                    return caller, "auto", call.from_line, call.number
+        for fc in self.free.calls.values():
+            if fc.answered and circuit in (fc.caller, fc.callee):
+                return fc.caller, str(FREE_PEER_DB), fc.name, None
+        return None
+
+    async def _follow_op(self, circuit: str) -> None:
+        """§9.1: her key went on at `circuit`. If it stays there FOLLOW_DWELL,
+        the loudspeaker goes to that call's calling line. A line that cannot
+        hear is judged once it hears again, at most DEAF_MAX later."""
+        await asyncio.sleep(FOLLOW_DWELL * self.b.hold / Board.HOLD)
+        if self.b.get(f"{circuit}/peer") in Board.UNHEARD:
+            try:
+                await self.b.wait_until(
+                    lambda b: b.get(f"{circuit}/peer") not in Board.UNHEARD,
+                    self.b.deaf_max)
+            except (TimeoutError, Offline):
+                return
+        key = f"{circuit}/op"
+        # Her key let go within the dwell is still "on" for the HOLD that
+        # rides out a cord switch (§4); the message that it went is enough.
+        if not self.b.on(key) or self.b.falling(key):
+            return
+        found = self._line_of(circuit)
+        if found is None:
+            return
+        caller, peer, name, number = found
+        if caller == self._monitor_src:
+            return
+        await self.monitor(caller, peer)
+        if number is not None:
+            await self.say(f"monitor: {name}", number)
+        else:
+            await self.free.say(f"free call: monitor {name}")
 
     # ---- dealing and running calls --------------------------------------
 
@@ -1502,6 +1564,10 @@ class Game:
     async def _on_change(self, ch: Change) -> None:
         if PLAYER.match(ch.key):
             self._active_at = time.time()
+        if ch.new == "on" and (m := _OP.match(ch.key)):
+            if self._follow is not None:
+                self._follow.cancel()             # the latest key counts (§9.1)
+            self._follow = self._spawn(self._follow_op(m.group(1)), "follow-op")
         if self.running and (key := self._wrong_ring(ch)):
             self._spawn(self._hint(*key), "wrong-cord", hint=True)
         if self.running:
