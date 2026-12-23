@@ -4,7 +4,7 @@
 
 *Rev 6. The changes in each revision are in §10.*
 
-A small board with one AK4619VN codec and two line channels, each with a receive path and a transmit path. It plugs into Tiliqua's ex0 expansion port and connects to two strips of a station board: the operator tap and an ordinary station. It is the prototype of `audio_board.md` §5.7, built to test the converter board's analog front end (§5.3 there) on real strips before the 32-channel board is laid out. This document is the design; the schematic and the PCB are in `kicad/codec2/` (§9). Nothing here has been built. Part numbers are JLCPCB's (LCSC) as listed on 2026-11-29 and checked again on 2026-12-02, all in stock.
+A small board with one AK4619VN codec and two line channels, each with a receive path and a transmit path. It plugs into Tiliqua's ex0 expansion port and connects to two strips of a station board: the operator tap and an ordinary station. It is the prototype of `audio_board.md` §5.7, built to test the audio board's analog front end (§5.3 there) on real strips before the 32-channel board is laid out. This document is the design; the schematic and the PCB are in `kicad/codec2/` (§9). Nothing here has been built. Part numbers are JLCPCB's (LCSC) as listed on 2026-11-29 and checked again on 2026-12-02, all in stock.
 
 # 1. What the Board Does
 
@@ -296,14 +296,14 @@ In order. Each step needs the one before it. Write down what each step finds, th
    - **Level.** Driver full scale is +11.8dBu and the ADC's +8.2dBu at its lowest input gain, so set the input gain to −6dB and play at −10dBFS or lower. Above about −4dBFS the receiving ADC clips and its clamps conduct. That does no harm through the 220Ω, but it spoils the reading.
    - **Gain end to end.** Expect −10dBFS out to come back at about −6.4dBFS: the driver's +9.6dB less the ADC's 6dB more headroom at −6dB input gain. This also settles `audio_board.md` §7 question 2. If the ADC's "±2.83Vpp" is per pin, the reading comes back about 6dB lower.
    - **Noise floor and THD** of a whole path, with `pilot_loopback_test`.
-   - **Crosstalk.** Drive channel 1 only. Channel 2's receive carries the signal. Channel 1's own receive has no hybrid, so what it hears is the board's own transmit-to-receive crosstalk. Then the same with channel 2 driven. This is the floor the converter board's layout is designed against (`audio_board.md` §5.4.2).
+   - **Crosstalk.** Drive channel 1 only. Channel 2's receive carries the signal. Channel 1's own receive has no hybrid, so what it hears is the board's own transmit-to-receive crosstalk. Then the same with channel 2 driven. This is the floor the audio board's layout is designed against (`audio_board.md` §5.4.2).
    - Nothing here loads the driver: the far input is high-impedance. Drive into a line is step 8's.
 8. **The strips, two-pair mode,** on board 3 as today, with the A32's network: the checks in `audio_board.md` §5.7.
    - Noise floor, level, THD and crosstalk with `pilot_loopback_test`.
    - The tap's tone out with headroom, and back unclipped.
    - The pilot detector's purity check.
    - Ring clicks with a station rung.
-9. **One pair, the converter board's cabling** (`audio_board.md` §5.2). With Rn11/Rn12 still 0Ω, the driver must be kept off the pair by 1kΩ in each transmit leg, or it holds the pair and the receive hears only its own transmit. So fit matched axial 1kΩ resistors (0.1%, or 1% measured to match) in series with the TX wires, joined to RX at the far end: TX+ to RX+, TX− to RX−. The other choice is to restuff Rn11/Rn12 to 1kΩ. Three ways, changed by which D-subs are plugged:
+9. **One pair, the audio board's cabling** (`audio_board.md` §5.2). With Rn11/Rn12 still 0Ω, the driver must be kept off the pair by 1kΩ in each transmit leg, or it holds the pair and the receive hears only its own transmit. So fit matched axial 1kΩ resistors (0.1%, or 1% measured to match) in series with the TX wires, joined to RX at the far end: TX+ to RX+, TX− to RX−. The other choice is to restuff Rn11/Rn12 to 1kΩ. Three ways, changed by which D-subs are plugged:
 
    | Plugged | TX series | What it is |
    |---|---|---|
@@ -314,7 +314,7 @@ In order. Each step needs the one before it. Write down what each step finds, th
    In each, on a station strip and on the tap, measure:
    - The receive level at the ADC.
    - The transmit level at the line, or at the secondary for the tap.
-   - **The channel's own transmit at its ADC, against the far end's.** By estimate, one pair through 2kΩ on the strip makes this about 12dB worse than today: the ADC sits outside the strip's resistors, nearer the driver. The tap's own tone must still arrive unclipped, and the echo canceller has more to take out (`audio.md` §9.4). If it is too much, a hybrid on the converter board subtracts a scaled copy of the driver, in an op-amp or digitally.
+   - **The channel's own transmit at its ADC, against the far end's.** By estimate, one pair through 2kΩ on the strip makes this about 12dB worse than today: the ADC sits outside the strip's resistors, nearer the driver. The tap's own tone must still arrive unclipped, and the echo canceller has more to take out (`audio.md` §9.4). If it is too much, a hybrid on the audio board subtracts a scaled copy of the driver, in an op-amp or digitally.
    - By the same estimate, a station line loses about 5dB each way, the tap under 1dB.
 
 # 8. Gateware and Software
@@ -322,7 +322,7 @@ In order. Each step needs the one before it. Write down what each step finds, th
 - **The driver.** Tiliqua's `EurorackPmod` also drives eurorack-pmod's EEPROM, LED controller, jack-detect expander and touch sensor, at 0x52, 0x05, 0x18 and 0x37, none of which this board has. A variant for a bare AK4619 is needed, or a check that the driver carries on past absent chips.
 - **The codec's registers.** Its configuration is a register list in the gateware (`AK4619VN_CFG_48KHZ`): ADC inputs differential, the input gain per channel, and the DAC soft mute. eurorack-pmod's values are a starting point, not ours.
 - **USB.** Tiliqua's `xbeam-ex` build already exposes 12 in and 12 out over USB with expansion boards on ex0 and ex1; that, or the 32-channel `usb_audio` of `audio_board.md` §5.5.1, carries this board's channels to portland.
-- **The PC side.** The board's channels arrive on Tiliqua's sound card, not the Digiface, on another clock. The bench tools take a device name and can run against it; `sbaudio` would need a second instance on Tiliqua's card alone. The game itself stays on the A32 until the converter board.
+- **The PC side.** The board's channels arrive on Tiliqua's sound card, not the Digiface, on another clock. The bench tools take a device name and can run against it; `sbaudio` would need a second instance on Tiliqua's card alone. The game itself stays on the A32 until the audio board.
 
 # 9. The KiCad Project
 

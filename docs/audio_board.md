@@ -4,7 +4,7 @@
 
 *Rev 11. The changes in each revision are in §9.*
 
-The design document for the second version of the game's audio hardware: a converter board of our own in place of the Ferrofish A32, driven by an FPGA that is itself the USB audio interface, so the RME Digiface goes too. It began in a design discussion on 2026-11-29 in a session that did not have the project's documents; Rev 2 checked it against them, Rev 3 moves the codecs off the line boards and works out the cabling and the analog front end, Rev 4 puts in the codec's datasheet figures, Rev 5 makes USB on the converter board the plan, with the Digiface stage set aside, Rev 6 prototypes on Tiliqua's expansion ports, Rev 7 records a trial build showing 32 channels of USB audio fit the ECP5-25K, Rev 8 gives every channel the tap's output gain, Rev 9 adds a ninth codec for the loudspeaker, and Rev 10 records the plan for the board's layout. Nothing here has been built or tested. Items marked UNVERIFIED are from recollection, not from a datasheet or a measurement, and need checking before any schematic work. The AK4619VN figures are from its datasheet, AKM 200900082-E-00 of 2021/06, read from a third-party copy (§References); check them against AKM's own before the schematic.
+The design document for the second version of the game's audio hardware: an audio board of our own in place of the Ferrofish A32, driven by an FPGA that is itself the USB audio interface, so the RME Digiface goes too. It began in a design discussion on 2026-11-29 in a session that did not have the project's documents; Rev 2 checked it against them, Rev 3 moves the codecs off the line boards and works out the cabling and the analog front end, Rev 4 puts in the codec's datasheet figures, Rev 5 makes USB on the audio board the plan, with the Digiface stage set aside, Rev 6 prototypes on Tiliqua's expansion ports, Rev 7 records a trial build showing 32 channels of USB audio fit the ECP5-25K, Rev 8 gives every channel the tap's output gain, Rev 9 adds a ninth codec for the loudspeaker, and Rev 10 records the plan for the board's layout. Nothing here has been built or tested. Items marked UNVERIFIED are from recollection, not from a datasheet or a measurement, and need checking before any schematic work. The AK4619VN figures are from its datasheet, AKM 200900082-E-00 of 2021/06, read from a third-party copy (§References); check them against AKM's own before the schematic.
 
 # 1. Why This Came Up
 
@@ -24,7 +24,7 @@ The game gets its audio channels from a Ferrofish A32 Pro converter connected to
 
 **48kHz.** The pilot comb is at 6.0–8.9kHz (bins 512–760 of a 4096-point FFT at 48kHz) and the operator tone is at 9kHz (`pilot-map.md`). A converter at 16kHz cannot carry them. The rate also fixes every detector constant. So 48kHz is required, not just convenient, and ADAT fixes it too.
 
-**34 playback channels.** 32 circuits and the loudspeaker. The converter board, which drops the Digiface (§5.5), must provide the monitor output itself.
+**34 playback channels.** 32 circuits and the loudspeaker. The audio board, which drops the Digiface (§5.5), must provide the monitor output itself.
 
 **Levels and headroom.** Per-channel output level matters: the tap's output needs about +1.6dBu for the operator tone, and a channel at a +4dBu-class full scale has about 2dB of headroom for it (`station_circuit.md` §7.9.3). The converters' noise floor sets the pilot detector's margin. Through the earlier ADA8200 the bench measured a −103dBFS noise floor and 74.6dB pilot-to-noise (`audio-io.md`). A replacement should match or beat that.
 
@@ -37,35 +37,35 @@ The game gets its audio channels from a Ferrofish A32 Pro converter connected to
 | 2× Ferrofish Pulse 16 + Digiface | $899–1,099 each. 2U, but TRS jacks instead of DB25, and it saves only about $800–1,200. |
 | 4× used RME ADI-8 DS + Digiface | About $349 each used. Keeps DB25 (pinout UNVERIFIED; that model also carries TDIF on a DB25). 4U, discontinued gear. |
 | Coolaudio V1401/V1402 ADAT chips per 8 channels | Viable. About $10–11 each, from one manufacturer and one small distributor. Needs clock recovery per chip. Set aside in favour of one FPGA. |
-| Codecs on the line boards | Rev 1's proposal: two codecs on each station and trunk board, a ribbon of clocks and TDM data to an FPGA hub. Set aside at Rev 3 for a converter board of its own (§5.1); the reasons are there, and the design is kept in §5.8. |
+| Codecs on the line boards | Rev 1's proposal: two codecs on each station and trunk board, a ribbon of clocks and TDM data to an FPGA hub. Set aside at Rev 3 for an audio board of its own (§5.1); the reasons are there, and the design is kept in §5.8. |
 
 Nothing commercial matches the A32 on density, connectors and price together. The premium is roughly what 32 channels in 1U costs.
 
 # 5. The Proposed Architecture
 
-One converter board, a homemade A32: nine 4-channel codecs, eight for the circuits and one for the loudspeaker, the analog front ends, and an FPGA that clocks the codecs and is the USB interface (§5.5). The line boards connect to it by one twisted pair per channel, two Cat5 cables per board.
+One audio board, a homemade A32: nine 4-channel codecs, eight for the circuits and one for the loudspeaker, the analog front ends, and an FPGA that clocks the codecs and is the USB interface (§5.5). The line boards connect to it by one twisted pair per channel, two Cat5 cables per board.
 
-## 5.1 A Converter Board, Not Codecs on the Line Boards
+## 5.1 An Audio Board, Not Codecs on the Line Boards
 
 - **The four line boards barely change.** Codecs on the boards would mean revising and rebuilding all four, each with a new analog front end. Here they need only a resistor change and a connector adapter (§5.2).
 - **The codecs stay away from the noise.** The line boards switch relays and carry 90V ring, and a switching transient already resets the MCP23017s through their /RESET line (`station_circuit.md` §9.4, `control.md` §6.2). That is a bad place for a 12MHz clock and a 100dB noise floor, and a glitch on a shared bit clock would corrupt every channel at once. The transformers and balanced cables keep all of that out of the converter today, and this keeps it that way.
 - **No new ground problem.** The boards' 24V supply is star-wired from the PSU so that loop current, about 1.5A with every station off-hook, never returns through a conductor the boards share (`station_circuit.md` §10.1). A ribbon tying the boards' logic grounds together, as §5.8 needs, would undo that. Here the line side stays transformer-isolated and balanced, as now.
 - **It can be tested on the bench**, with `pilot_loopback_test` and no switchboard, and swapped back for the A32 if it fails.
-- **The I²C bus and the firmware are untouched.** The codecs are configured from the converter board itself (§5.4).
+- **The I²C bus and the firmware are untouched.** The codecs are configured from the audio board itself (§5.4).
 
 ## 5.2 Cabling: One Pair per Channel
 
-The strips' transmit and receive already meet at the transformer secondary (§2). The DB25s carry two pairs per channel only because the 1kΩ resistors Rx08–Rx11 sit on the line board. Move them to the converter board and a channel is one pair: the secondary itself. Eight channels a board is eight pairs, which is two Cat5 cables with four pairs each, eight cables in all where there are eight DB25 looms today.
+The strips' transmit and receive already meet at the transformer secondary (§2). The DB25s carry two pairs per channel only because the 1kΩ resistors Rx08–Rx11 sit on the line board. Move them to the audio board and a channel is one pair: the secondary itself. Eight channels a board is eight pairs, which is two Cat5 cables with four pairs each, eight cables in all where there are eight DB25 looms today.
 
 **The line boards without a revision.** On every strip fit 0Ω links in place of Rx08 and Rx09, and leave Rx10 and Rx11 out. The pins of the board's output D-Sub (J104 on both boards) are then the secondary, and the other D-Sub is unused. A small adapter, a DB25 to two RJ45s, plugs into J104. That is 128 resistor changes over four boards and nothing else. The trunk board has the same Rx08–Rx11 arrangement (`trunk_circuit.md` §8.2), so it takes the same change. A future revision of the boards could carry the RJ45s directly.
 
-**The converter board** puts the same network back per channel: 1kΩ in each leg to the ADC, 1kΩ in each leg from the DAC driver (§5.3).
+**The audio board** puts the same network back per channel: 1kΩ in each leg to the ADC, 1kΩ in each leg from the DAC driver (§5.3).
 
 **Things to watch:**
 
 - **PoE.** There is a PoE switch in the rack for the ESP32. An audio cable plugged into it by mistake should get nothing from a standard 802.3af/at port, since a transformer winding fails the 25kΩ detection signature. A passive PoE injector would put 24–48V straight onto the secondaries. Use a distinct cable colour and label both ends.
 - **Crosstalk.** Each cable carries four channels, each with its own transmit at full level beside its neighbours' receive. Twisted pairs at voice and pilot frequencies are very good, better than a typical DB25 loom. Measure it with `pilot_loopback_test`'s crosstalk matrix before trusting it.
-- **Shielding.** The DB25s have a footprint for grounding their shells (R105/R106 on the station board, R102/R103 on the trunk board, unfitted), for ring transients that reach the converter in common mode through Tx01's interwinding capacitance (`station_circuit.md` §7.6). UTP has no shield. If ring clicks in the captured audio, use shielded STP with the shield grounded at the converter end only.
+- **Shielding.** The DB25s have a footprint for grounding their shells (R105/R106 on the station board, R102/R103 on the trunk board, unfitted), for ring transients that reach the converter in common mode through Tx01's interwinding capacitance (`station_circuit.md` §7.6). UTP has no shield. If ring clicks in the captured audio, use shielded STP with the shield grounded at the audio board's end only.
 
 ## 5.3 The Analog Front End
 
@@ -101,7 +101,7 @@ pair (sec.) ══┤
 - **Gain per channel.** On the receive side the codec's input gain amplifier, −6 to +27dB, set at configuration. On the transmit side there is no counterpart to the A32's switchable reference: the driver gain is fixed on the board, the same on every channel (§5.3), and the level per channel is set digitally.
 - **TDM.** TDM128 and TDM256 modes; TDM128 at 48kHz carries four 32-bit slots on one data pin per direction at a 6.144MHz BCLK.
 
-## 5.4.1 The Converter Board's Supplies
+## 5.4.1 The Audio Board's Supplies
 
 - 5V for the 32 output drivers;
 - a clean, low-noise 3.3V for the codecs' AVDD, regulated on the board apart from the digital supplies;
@@ -109,7 +109,7 @@ pair (sec.) ══┤
 - the FPGA's own core and auxiliary supplies;
 - the USB PHY's 3.3V and its own 1.8V or 1.2V, as its datasheet asks; USB's 5V is not used to power the board's audio.
 
-## 5.4.2 The Converter Board's Layout
+## 5.4.2 The Audio Board's Layout
 
 Mark's plan, 2026-12-03, worked out in discussion after codec2's layout (`codec_board.md`). Nothing is drawn yet.
 
@@ -161,7 +161,7 @@ Mark's plan, 2026-12-03, worked out in discussion after codec2's layout (`codec_
 ## 5.5 The FPGA and USB
 
 - The FPGA runs from one crystal and is the clock master for all nine codecs: MCLK 12.288MHz, BCLK 6.144MHz (4 channels × 32 bits × 48kHz), LRCK 48kHz. On one board these are short traces, not a cable.
-- **USB on the converter board.** The FPGA is a USB Audio Class 2 device, 36 in and 36 out at 48kHz, which Linux's `snd-usb-audio` drives with no driver of its own. 36 channels × 32 bits × 48kHz is about 55Mbit/s each way, so it must be USB 2.0 high speed; an FPGA's own pins manage only full speed, so the board carries a ULPI PHY (USB3320 or similar) beside it. The board is the clock master and the host follows it, through the asynchronous feedback endpoint UAC2 provides. The PC sees one card on one clock, as now; the channel map changes only where the Digiface's own pair was.
+- **USB on the audio board.** The FPGA is a USB Audio Class 2 device, 36 in and 36 out at 48kHz, which Linux's `snd-usb-audio` drives with no driver of its own. 36 channels × 32 bits × 48kHz is about 55Mbit/s each way, so it must be USB 2.0 high speed; an FPGA's own pins manage only full speed, so the board carries a ULPI PHY (USB3320 or similar) beside it. The board is the clock master and the host follows it, through the asynchronous feedback endpoint UAC2 provides. The PC sees one card on one clock, as now; the channel map changes only where the Digiface's own pair was.
 - **36 channels is the limit at 32-bit samples.** A high-speed isochronous packet carries at most 1024 bytes per 125µs microframe. At 48kHz that is 6 sample frames on average, but with the host following the board's clock a packet sometimes carries 7, and the endpoint must allow for it: 36 × 4 bytes × 7 = 1008 bytes fits, 37 channels does not. Beyond 36, the samples go as 24 bits, 3 bytes, for up to 48 channels; the codecs are 24-bit anyway. High-bandwidth endpoints, up to three packets per microframe, are the other way, if LUNA supports them, which is not checked.
 - **No Digiface.** That removes the ADAT links and their gateware, and the question of whether the Digiface will slave to an ADAT input from Ubuntu. It also removes the loudspeaker's output on 33/34. A ninth codec replaces it, Mark's choice, 2026-12-02, rather than giving up a trunk: the loudspeaker takes one of its four outputs, or two for stereo, and the rest of its outputs and inputs are spare. The loudspeaker stays in the one duplex stream on the board's clock; a separate USB DAC would be a second clock and a second stream. The audio program's monitor channel moves with it (`--monitor-ch`).
 - **The loudspeaker's output,** Mark's choice, 2026-12-02. The loudspeaker's amplifier is already fed through a 600Ω transformer into its balanced XLR input, fitted at the cabinet 2026-10-30 (`audio.md` §10.1), so the board drives that transformer's primary and the cabinet is unchanged.
@@ -169,12 +169,12 @@ Mark's plan, 2026-12-03, worked out in discussion after codec2's layout (`codec_
   - **Level and current.** Full scale is +11.8dBu, 3.0V RMS across the pair: the DAC's 1.0V RMS times the driver's differential gain of 3.02. Into 600Ω that is about 5mA RMS, which the TLV9062 handles. Since the load is 600Ω, +11.8dBu is also +11.8dBm, about 15mW. The loudspeaker never runs near full scale.
   - **One leg alone also works.** One leg to one end of the primary with the other end grounded, as today, gives 6dB less.
   - **Coupling capacitors: 47µF in place of the circuits' 10µF.** Two 10µF in series, 5µF, into 600Ω roll off below about 53Hz, fine for speech. 47µF a leg, 23.5µF in series, moves the corner to about 11Hz, for any file with bass. That is the only difference from a circuit channel.
-- **Ground.** USB ground reaches the converter board. The line side is still isolated by the transformers.
+- **Ground.** USB ground reaches the audio board. The line side is still isolated by the transformers.
 - **Not from scratch.** USB audio in an FPGA has been done in the open: adat-usb2-audio-interface, a 32-channel UAC2 interface on a Cyclone IV that enumerates on Linux, and Tiliqua, an ECP5 with an AK4619 and a high-speed USB PHY, whose `usb_audio` gateware borrows from it. Both are in Amaranth, on the LUNA USB core (§References).
-- **The FPGA as a module.** Soldiercrab, Tiliqua's FPGA module, is sold on its own: the ECP5-25K, the ULPI PHY, 32MB of RAM and 16MB of flash, in an M.2 socket, needing only 3.3V and JTAG. On the converter board it would leave the hardest parts to solder, the FPGA and the PHY, already assembled and tested, and the prototype's gateware would carry over unchanged. A trial build says the 25K part is big enough (§5.5.1). Its M.2 edge carries 47 user I/O at 3.3V, JTAG apart (Soldiercrab R3's map in Tiliqua's `platform.py`); nine codecs over SPI need 34: SDIN, SDOUT and a chip select each, MCLK, BICK, LRCK, the SPI clock and two data lines, and PDN.
-- **Firmware updates through the Tiliqua,** Mark's choice, 2026-12-23. The converter board has no JTAG header and no programmer of its own. To update it, the Soldiercrab moves to the Tiliqua, the bitstream is written over the Tiliqua's dbg port to flash address 0, where the ECP5 loads it at power-up, and the module moves back. Two consequences:
+- **The FPGA as a module.** Soldiercrab, Tiliqua's FPGA module, is sold on its own: the ECP5-25K, the ULPI PHY, 32MB of RAM and 16MB of flash, in an M.2 socket, needing only 3.3V and JTAG. On the audio board it would leave the hardest parts to solder, the FPGA and the PHY, already assembled and tested, and the prototype's gateware would carry over unchanged. A trial build says the 25K part is big enough (§5.5.1). Its M.2 edge carries 47 user I/O at 3.3V, JTAG apart (Soldiercrab R3's map in Tiliqua's `platform.py`); nine codecs over SPI need 34: SDIN, SDOUT and a chip select each, MCLK, BICK, LRCK, the SPI clock and two data lines, and PDN.
+- **Firmware updates through the Tiliqua,** Mark's choice, 2026-12-23. The audio board has no JTAG header and no programmer of its own. To update it, the Soldiercrab moves to the Tiliqua, the bitstream is written over the Tiliqua's dbg port to flash address 0, where the ECP5 loads it at power-up, and the module moves back. Two consequences:
   - **One module is enough.** The Tiliqua serves only as the programmer; its bootloader is not needed and is overwritten. A second Soldiercrab is needed only to use the Tiliqua as itself again, and would serve as a spare for the installed board.
-  - **The pin map.** In the Tiliqua, the converter board's bitstream runs from power-up until it is overwritten, a few seconds. A pin the converter board drives must not be one the Tiliqua also drives: its codec's SDOUT, the encoder, the touch sensor, and the like. Put the converter board's outputs only on pins that are inputs or unconnected on the Tiliqua, the ex0 and ex1 PMOD pins first, checked against Soldiercrab R3's map in Tiliqua's `platform.py`.
+  - **The pin map.** In the Tiliqua, the audio board's bitstream runs from power-up until it is overwritten, a few seconds. A pin the audio board drives must not be one the Tiliqua also drives: its codec's SDOUT, the encoder, the touch sensor, and the like. Put the audio board's outputs only on pins that are inputs or unconnected on the Tiliqua, the ex0 and ex1 PMOD pins first, checked against Soldiercrab R3's map in Tiliqua's `platform.py`.
 - **The fallback** is an off-the-shelf XMOS xcore.ai 32×32 UAC2 board, with TDM to the codecs, if the USB gateware proves too much.
 - **The Digiface stage, set aside at Rev 5.** Rev 1 to Rev 4 put four ADAT optical links to the existing Digiface first, which kept the PC side unchanged but needed an ADAT transmitter and receiver ×4 and the Digiface slaved to an ADAT input. It stays possible: the codec half of the board is the same either way.
 
@@ -206,13 +206,13 @@ Amaranth, the language of LUNA and both reference projects, with a simulation fo
 
 ## 5.7 Prototype First
 
-On a dev board, not on the converter board: the FPGA side changes most while it is learned, and the converter board's analog layout should not be respun for it.
+On a dev board, not on the audio board: the FPGA side changes most while it is learned, and the audio board's analog layout should not be respun for it.
 
-**Tiliqua** is the dev board. It is FPGA, codec and USB on one board, the converter board's design at small scale: an ECP5-25K and a high-speed USB PHY on its Soldiercrab module, one AK4619 on a eurorack-pmod board for synthesiser levels, and two PMOD-compatible expansion ports, ex0 and ex1, for up to 24 audio channels in all, an AK4619 board on each. It takes Eurorack power, ±12V on a 16-pin header, so the bench needs a small Eurorack supply or a bench supply wired to one. Cynthion (ECP5, USB high speed, LUNA's own board) is the other candidate, with no codec.
+**Tiliqua** is the dev board. It is FPGA, codec and USB on one board, the audio board's design at small scale: an ECP5-25K and a high-speed USB PHY on its Soldiercrab module, one AK4619 on a eurorack-pmod board for synthesiser levels, and two PMOD-compatible expansion ports, ex0 and ex1, for up to 24 audio channels in all, an AK4619 board on each. It takes Eurorack power, ±12V on a 16-pin header, so the bench needs a small Eurorack supply or a bench supply wired to one. Cynthion (ECP5, USB high speed, LUNA's own board) is the other candidate, with no codec.
 
 **A small codec board of our own** on ex0, assembled by JLCPCB: one AK4619VN, its supplies, and two channels of the §5.3 front end, both directions, so that one board tests **the tap strip**, board 3 strip 7, and an ordinary station strip. The tap is the worst case in both directions: the hot operator tone out, a receive 15dB down (`station_circuit.md` §7.9.3), and its own tone back at full strength; both channels are identical (§5.3).
 
-- **Its PMOD connector has eurorack-pmod's pinout**, the codec's clocks, data, I²C and reset on a PMOD's 8 signals, so Tiliqua's existing gateware drives it unchanged and steps 2 and 3 below run on existing code. Codec control is then over I²C, as eurorack-pmod's is, not the SPI of §5.4; the converter board can still choose SPI.
+- **Its PMOD connector has eurorack-pmod's pinout**, the codec's clocks, data, I²C and reset on a PMOD's 8 signals, so Tiliqua's existing gateware drives it unchanged and steps 2 and 3 below run on existing code. Codec control is then over I²C, as eurorack-pmod's is, not the SPI of §5.4; the audio board can still choose SPI.
 - **Its own 5V.** A PMOD's 3.3V is shared with Tiliqua's own supply and good for about 100mA. The board takes 5V for the drivers and regulates the codec's AVDD itself (§5.4.1).
 
 In order:
@@ -258,7 +258,7 @@ On cost alone, no: the A32 and the Digiface are owned, and the game is not for s
 # 8. Rough Cost (Prices Seen 2026-11-29)
 
 - Today: Ferrofish A32 Pro $2,999 + RME Digiface USB $629.
-- v2: 9 codecs, 32 op-amp drivers and the loudspeaker's, an FPGA, a USB PHY, a converter PCB, four DB25-to-RJ45 adapters and eight Cat5 cables. Parts only, an estimate and not a quote; or an XMOS board in place of the FPGA and PHY.
+- v2: 9 codecs, 32 op-amp drivers and the loudspeaker's, an FPGA, a USB PHY, the audio board's PCB, four DB25-to-RJ45 adapters and eight Cat5 cables. Parts only, an estimate and not a quote; or an XMOS board in place of the FPGA and PHY.
 - The prototype: a dev board and a small assembled codec board.
 
 **References**
@@ -282,11 +282,11 @@ On cost alone, no: the A32 and the Digiface are owned, and the game is not for s
 
 ## 9.11 Changes in Rev 11
 
-— Renamed from `switchboard-v2-audio-io-handoff.md`, Mark's request, 2026-12-23: the audio board's design document, no longer a handoff. Firmware updates through the Tiliqua, Mark's choice, 2026-12-23 (§5.5): no JTAG header on the converter board; the module moves to the Tiliqua to be written. One module is enough; the pin map's outputs drive nothing the Tiliqua drives.
+— Renamed from `switchboard-v2-audio-io-handoff.md`, Mark's request, 2026-12-23: the audio board's design document, no longer a handoff; "the converter board" is now "the audio board" throughout. Firmware updates through the Tiliqua, Mark's choice, 2026-12-23 (§5.5): no JTAG header on the audio board; the module moves to the Tiliqua to be written. One module is enough; the pin map's outputs drive nothing the Tiliqua drives.
 
 ## 9.10 Changes in Rev 10
 
-— The converter board's layout, Mark's plan, 2026-12-03 (§5.4.2, new): 9 rows of 4 channels, the codec at one end of each row and its RJ45 at the other; six layers with the analog pass-through on L3 between ground planes; spacing and a ground pour rather than guard traces; a ground via beside every signal via; the long runs at low impedance; T568B at the jacks; MCLK along the codec column. A crosstalk measurement on codec2 first. The loudspeaker's output (§5.5), Mark's choice, 2026-12-02: the circuits' driver on the ninth codec, balanced into the 600Ω transformer already at the amplifier's input, with 47µF coupling capacitors for an 11Hz corner.
+— The audio board's layout, Mark's plan, 2026-12-03 (§5.4.2, new): 9 rows of 4 channels, the codec at one end of each row and its RJ45 at the other; six layers with the analog pass-through on L3 between ground planes; spacing and a ground pour rather than guard traces; a ground via beside every signal via; the long runs at low impedance; T568B at the jacks; MCLK along the codec column. A crosstalk measurement on codec2 first. The loudspeaker's output (§5.5), Mark's choice, 2026-12-02: the circuits' driver on the ninth codec, balanced into the 600Ω transformer already at the amplifier's input, with 47µF coupling capacitors for an 11Hz corner.
 
 ## 9.9 Changes in Rev 9
 
@@ -302,19 +302,19 @@ On cost alone, no: the A32 and the Digiface are owned, and the game is not for s
 
 ## 9.6 Changes in Rev 6
 
-— Prototyping on Tiliqua, Mark's question, 2026-11-29, from Tiliqua's documentation. Its two PMOD-compatible expansion ports take more AK4619 boards, up to 24 channels in all; the two-channel codec board goes on ex0 with eurorack-pmod's pinout, so Tiliqua's own gateware drives it, and takes its own 5V, the port's 3.3V being shared and limited to about 100mA. Tiliqua takes Eurorack ±12V. Soldiercrab, Tiliqua's ECP5 and USB PHY on an M.2 module, sold on its own, as a way to put the FPGA on the converter board without soldering it, with its size to check (§5.5, §5.7, §7).
+— Prototyping on Tiliqua, Mark's question, 2026-11-29, from Tiliqua's documentation. Its two PMOD-compatible expansion ports take more AK4619 boards, up to 24 channels in all; the two-channel codec board goes on ex0 with eurorack-pmod's pinout, so Tiliqua's own gateware drives it, and takes its own 5V, the port's 3.3V being shared and limited to about 100mA. Tiliqua takes Eurorack ±12V. Soldiercrab, Tiliqua's ECP5 and USB PHY on an M.2 module, sold on its own, as a way to put the FPGA on the audio board without soldering it, with its size to check (§5.5, §5.7, §7).
 
 ## 9.5 Changes in Rev 5
 
-— USB on the converter board is the plan, Mark's decision, 2026-11-29: the FPGA is a USB Audio Class 2 device with a ULPI PHY, and the Digiface goes, with its loudspeaker pair (§5.5). The Digiface stage, ADAT to the existing unit, is set aside and kept in brief. The gateware list loses the ADAT blocks and gains UAC2 on LUNA, in Amaranth (§5.6). The prototype is a dev board with an ECP5 and a high-speed USB PHY (Tiliqua or Cynthion) and a two-channel codec board of our own, assembled by JLCPCB, for the tap and a station strip, in four steps (§5.7). Open question 1, the Digiface's ADAT sync, gives way to whether existing USB audio gateware carries to 32 channels on an ECP5. The adat-usb2-audio-interface reference corrected: a Cyclone IV built with Quartus, not ECP5.
+— USB on the audio board is the plan, Mark's decision, 2026-11-29: the FPGA is a USB Audio Class 2 device with a ULPI PHY, and the Digiface goes, with its loudspeaker pair (§5.5). The Digiface stage, ADAT to the existing unit, is set aside and kept in brief. The gateware list loses the ADAT blocks and gains UAC2 on LUNA, in Amaranth (§5.6). The prototype is a dev board with an ECP5 and a high-speed USB PHY (Tiliqua or Cynthion) and a two-channel codec board of our own, assembled by JLCPCB, for the tap and a station strip, in four steps (§5.7). Open question 1, the Digiface's ADAT sync, gives way to whether existing USB audio gateware carries to 32 channels on an ECP5. The adat-usb2-audio-interface reference corrected: a Cyclone IV built with Quartus, not ECP5.
 
 ## 9.4 Changes in Rev 4
 
-— The AK4619VN's datasheet figures, Mark's request, 2026-11-29, from a third-party copy of AKM 200900082-E-00 (2021/06): supplies (AVDD 3.0–3.6V, TVDD 1.7–3.6V, an internal 1.2V LDO, VCOM not to be loaded); ADC inputs differential, 25kΩ, 2.83Vpp full scale, a −6 to +27dB gain amplifier per channel, absolute maximum AVDD + 0.3V; DAC outputs single-ended, 2.83Vpp, about +2.2dBu, 10kΩ minimum load; I²C or SPI on one pin, TDM128 and TDM256; dynamic range and isolation. The transmit driver is single-to-differential, +6dB for every channel and about +16dB on the tap's, and the receive trim is the codec's own gain amplifier (§5.3, §5.4). The converter board's supplies (§5.4.1). The UNVERIFIED marks these settle are gone.
+— The AK4619VN's datasheet figures, Mark's request, 2026-11-29, from a third-party copy of AKM 200900082-E-00 (2021/06): supplies (AVDD 3.0–3.6V, TVDD 1.7–3.6V, an internal 1.2V LDO, VCOM not to be loaded); ADC inputs differential, 25kΩ, 2.83Vpp full scale, a −6 to +27dB gain amplifier per channel, absolute maximum AVDD + 0.3V; DAC outputs single-ended, 2.83Vpp, about +2.2dBu, 10kΩ minimum load; I²C or SPI on one pin, TDM128 and TDM256; dynamic range and isolation. The transmit driver is single-to-differential, +6dB for every channel and about +16dB on the tap's, and the receive trim is the codec's own gain amplifier (§5.3, §5.4). The audio board's supplies (§5.4.1). The UNVERIFIED marks these settle are gone.
 
 ## 9.3 Changes in Rev 3
 
-— A converter board, Mark's agreement, 2026-11-29. The codecs move off the line boards onto a board of their own with the FPGA (§5.1): the line boards barely change, the codecs stay away from relay and ring noise, the star-wired ground is kept, it can be bench-tested and swapped back, and the firmware is untouched. Codecs on the line boards become the alternative (§5.8). One twisted pair per channel, two Cat5 cables per board, Mark's idea: the strips' transmit and receive already meet at Tx01's secondary, so with Rx08/Rx09 linked and Rx10/Rx11 out, J104 carries the secondary, and a DB25-to-RJ45 adapter replaces the looms with no board revision (§5.2). The analog front end worked out (§5.3): bias, protection, filtering and level on receive; an op-amp driver with gain, DC blocking and muting on transmit. Codec control from the FPGA (§5.4). An XMOS board as the likely route for stage 2 (§5.5). Prototype one channel on the tap strip first (§5.7). An assessment (§6). Open questions on measured ring voltages and Cat5 crosstalk.
+— An audio board, Mark's agreement, 2026-11-29. The codecs move off the line boards onto a board of their own with the FPGA (§5.1): the line boards barely change, the codecs stay away from relay and ring noise, the star-wired ground is kept, it can be bench-tested and swapped back, and the firmware is untouched. Codecs on the line boards become the alternative (§5.8). One twisted pair per channel, two Cat5 cables per board, Mark's idea: the strips' transmit and receive already meet at Tx01's secondary, so with Rx08/Rx09 linked and Rx10/Rx11 out, J104 carries the secondary, and a DB25-to-RJ45 adapter replaces the looms with no board revision (§5.2). The analog front end worked out (§5.3): bias, protection, filtering and level on receive; an op-amp driver with gain, DC blocking and muting on transmit. Codec control from the FPGA (§5.4). An XMOS board as the likely route for stage 2 (§5.5). Prototype one channel on the tap strip first (§5.7). An assessment (§6). Open questions on measured ring voltages and Cat5 crosstalk.
 
 ## 9.2 Changes in Rev 2
 
