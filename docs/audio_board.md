@@ -38,6 +38,7 @@ The game gets its audio channels from a Ferrofish A32 Pro converter connected to
 | 4× used RME ADI-8 DS + Digiface | About $349 each used. Keeps DB25 (pinout UNVERIFIED; that model also carries TDIF on a DB25). 4U, discontinued gear. |
 | Coolaudio V1401/V1402 ADAT chips per 8 channels | Viable. About $10–11 each, from one manufacturer and one small distributor. Needs clock recovery per chip. Set aside in favour of one FPGA. |
 | Codecs on the line boards | Rev 1's proposal: two codecs on each station and trunk board, a ribbon of clocks and TDM data to an FPGA hub. Set aside at Rev 3 for an audio board of its own (§5.1); the reasons are there, and the design is kept in §5.8. |
+| ESP32-P4 in place of the FPGA | Mark's question, 2026-12-23. Appealing: high-speed USB with its PHY on the chip, JLC can place it, and it reprograms over USB, so no module and no Tiliqua to program it. But it has three I²S controllers, each with one data line each way and TDM up to 16 slots (ESP-IDF I2S docs), and the AK4619 cannot share a data line: in TDM it takes the frame's first 4 slots with no offset setting, and drives SDOUT low in the rest (datasheet, audio interface format). Nine codecs need nine lines each way. It would take a codec with a slot offset and an output that lets go of the line, a new front end, and 36 channels over the P4's USB, which no one has shown: Espressif's own UAC component stops at 8 out and 4 in. The prototype on Tiliqua already carries 36 channels each way, 10 minutes without a fault (`fpga/README.md`). |
 
 Nothing commercial matches the A32 on density, connectors and price together. The premium is roughly what 32 channels in 1U costs.
 
@@ -289,7 +290,7 @@ On cost alone, no: the A32 and the Digiface are owned, and the game is not for s
 
 ## 9.11 Changes in Rev 11
 
-— Renamed from `switchboard-v2-audio-io-handoff.md`, Mark's request, 2026-12-23: the audio board's design document, no longer a handoff; "the converter board" is now "the audio board" throughout. Firmware updates through the Tiliqua, Mark's choice, 2026-12-23 (§5.5): no JTAG header on the audio board; the module moves to the Tiliqua to be written. One module is enough; the pin map's outputs drive nothing the Tiliqua drives. USB routing (§5.4.2), Mark's request, 2026-12-23: a 90Ω pair from the M.2 edge to USB-C, short and matched, ESD, CC resistors; copy Tiliqua's.
+— Renamed from `switchboard-v2-audio-io-handoff.md`, Mark's request, 2026-12-23: the audio board's design document, no longer a handoff; "the converter board" is now "the audio board" throughout. Firmware updates through the Tiliqua, Mark's choice, 2026-12-23 (§5.5): no JTAG header on the audio board; the module moves to the Tiliqua to be written. One module is enough; the pin map's outputs drive nothing the Tiliqua drives. An ESP32-P4 in place of the FPGA, Mark's question, 2026-12-23, rejected (§4): the AK4619 cannot share a TDM data line, so nine codecs need nine lines each way and the P4 has three; 36 channels over its USB is unshown. USB routing (§5.4.2), Mark's request, 2026-12-23: a 90Ω pair from the M.2 edge to USB-C, short and matched, ESD, CC resistors; copy Tiliqua's.
 
 ## 9.10 Changes in Rev 10
 
