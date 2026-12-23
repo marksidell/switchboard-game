@@ -1,0 +1,20 @@
+#!/bin/sh
+# 10-minute 36-channel soak against the Tiliqua. Channels 0-3 need out0-3
+# patched to in0-3. Usage: fpga/test/soak [seconds]
+#   USB36DBG (default): 4-29 loop back, 30-35 fault counters.
+#   USB36C2: SOAK_CHANNELS=6:35 fpga/test/soak - 4-5 the codec board (sines
+#   at -20 dBFS out, not checked), 6-34 loop back, 35 status word.
+set -e
+T=${1:-600}
+here=$(dirname "$0")
+out=${TMPDIR:-/tmp}/tiliqua-soak-$(date +%Y%m%d-%H%M%S)
+echo "start $(date +%T), results in $out.*"
+arecord -D hw:Tiliqua,0 -c 36 -f S32_LE -r 48000 -t raw -d $((T + 10)) 2>"$out.arec" \
+  | python3 -I "$here/soak36.py" check >"$out.out" 2>"$out.err" &
+sleep 0.5
+python3 -I "$here/soak36.py" gen "$T" \
+  | aplay -D hw:Tiliqua,0 -c 36 -f S32_LE -r 48000 -t raw 2>"$out.aplay"
+wait
+echo "end $(date +%T)"
+grep -v "DAC missing: 1 steps" "$out.out" | head -60
+cat "$out.aplay" "$out.arec" | grep -iv "^playing\|^recording" || true

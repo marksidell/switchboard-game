@@ -1,0 +1,73 @@
+diff --git a/gateware/src/tiliqua/usb_audio/__init__.py b/gateware/src/tiliqua/usb_audio/__init__.py
+index 46c405a..44a9bc3 100644
+--- a/gateware/src/tiliqua/usb_audio/__init__.py
++++ b/gateware/src/tiliqua/usb_audio/__init__.py
+@@ -59,7 +59,12 @@ class USB2AudioInterface(wiring.Component):
+     def __init__(self, *, audio_clock: pll.AudioClock, nr_channels):
+         self.fs = 192000 if audio_clock.is_192khz() else 48000
+         self.nr_channels = nr_channels
+-        self.max_packet_size = int(32 * (self.fs // 48000) * self.nr_channels)
++        # One high-speed isochronous transaction per microframe carries at most 1024 bytes.
++        # The host follows our clock, so a packet holds at most 7 sample frames at 48kHz:
++        # 36 channels x 4 bytes x 7 = 1008 fits under the cap.
++        self.max_packet_size = min(int(32 * (self.fs // 48000) * self.nr_channels), 1024)
++        assert self.max_packet_size >= 4 * 7 * (self.fs // 48000) * self.nr_channels, \
++            f"{nr_channels} channels do not fit one high-speed isochronous transaction"
+         super().__init__({
+             "i":  In(stream.Signature(data.ArrayLayout(eurorack_pmod.ASQ, self.nr_channels))),
+             "o": Out(stream.Signature(data.ArrayLayout(eurorack_pmod.ASQ, self.nr_channels))),
+@@ -332,7 +337,6 @@ class USB2AudioInterface(wiring.Component):
+         m.submodules.usb_connect_ffsync = FFSynchronizer(self.usb_connect, usb.connect, o_domain="usb", init=0)
+         m.d.comb += [
+             ep1_in.bytes_in_frame.eq(4),
+-            ep2_in.bytes_in_frame.eq(audio_in_frame_bytes),
+             usb.full_speed_only  .eq(0),
+         ]
+ 
+@@ -382,6 +386,24 @@ class USB2AudioInterface(wiring.Component):
+         m.submodules.channels_to_usb_stream = channels_to_usb_stream = \
+             DomainRenamer("usb")(ChannelsToUSBStream(self.nr_channels, max_packet_size=self.max_packet_size))
+ 
++        # Size each IN packet by the whole sample frames already waiting in the
++        # IN FIFO, latched by the endpoint at the start of each microframe, at most
++        # 7 at 48kHz. Mirroring the OUT packet size instead asks for frames the ADC
++        # has not made yet whenever the host's OUT pacing runs ahead, and the
++        # stream is then padded with zero frames, about one every 10s.
++        in_frame_bytes = 4 * self.nr_channels
++        in_frames_max  = self.max_packet_size // in_frame_bytes
++        in_frames = Signal(range(in_frames_max + 1))
++        in_bytes  = Signal.like(ep2_in.bytes_in_frame)
++        # Registered twice to meet timing at 60MHz; two cycles late is harmless.
++        m.d.usb += [
++            in_frames.eq(sum(
++                (channels_to_usb_stream.level >= k * in_frame_bytes).as_unsigned()
++                for k in range(1, in_frames_max + 1))),
++            in_bytes.eq(in_frames * in_frame_bytes),
++        ]
++        m.d.comb += ep2_in.bytes_in_frame.eq(in_bytes)
++
+         def detect_active_audio_in(m, name: str, usb, ep2_in):
+             audio_in_seen   = Signal(name=f"{name}_audio_in_seen")
+             audio_in_active = Signal(name=f"{name}_audio_in_active")
+diff --git a/gateware/src/tiliqua/usb_audio/channels_to_usb_stream.py b/gateware/src/tiliqua/usb_audio/channels_to_usb_stream.py
+index e948485..5e00029 100644
+--- a/gateware/src/tiliqua/usb_audio/channels_to_usb_stream.py
++++ b/gateware/src/tiliqua/usb_audio/channels_to_usb_stream.py
+@@ -5,7 +5,7 @@
+ from amaranth import *
+ from amaranth.build import Platform
+ from amaranth.lib import stream
+-from amaranth.lib.fifo import SyncFIFO
++from amaranth.lib.fifo import SyncFIFOBuffered
+ from luna.gateware.stream import StreamInterface
+ 
+ 
+@@ -47,7 +47,7 @@ class ChannelsToUSBStream(Elaboratable):
+ 
+     def elaborate(self, platform: Platform) -> Module:
+         m = Module()
+-        m.submodules.out_fifo = out_fifo = SyncFIFO(width=8 + self._channel_bits, depth=self._fifo_depth)
++        m.submodules.out_fifo = out_fifo = SyncFIFOBuffered(width=8 + self._channel_bits, depth=self._fifo_depth)
+ 
+         channel_stream  = self.channel_stream_in
+         channel_valid   = Signal()
