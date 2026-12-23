@@ -156,6 +156,13 @@ Mark's plan, 2026-12-03, worked out in discussion after codec2's layout (`codec_
   - Fit a series resistor at the FPGA, as R12 on codec2.
   - Or drive it from several FPGA pins, one per group of codecs: there are 13 spare (§5.5).
 - **The supply.** A driver at full scale into a line pulls a few mA from 5V. Give each channel its own decoupling, and a short path to a wide supply trace or pour.
+- **USB, Mark's request, 2026-12-23.** USB 2.0 high speed, 480Mbit/s, not USB 3. The PHY and the FPGA's ULPI bus to it are on the Soldiercrab, so the only fast traces on this board are D+ and D− from the M.2 edge to the USB-C receptacle.
+  - **A 90Ω differential pair,** to JLC's impedance calculator for the stackup, over unbroken ground.
+  - **Short and direct.** The receptacle beside the M.2 socket, a few cm at most. D+ and D− matched within about 1mm, no stubs, no layer change if possible; if one is needed, both traces change together, with a ground via beside them.
+  - **Away from the clocks.** Not near MCLK, BICK or LRCK, and not across the codec column.
+  - **ESD protection,** a low-capacitance two-line part at the receptacle.
+  - **USB-C as a device.** The receptacle's two D+ pins tied together, and its two D− pins; 5.1kΩ from each CC pin to ground; VBUS to the PHY's VBUS sense only, as the board has its own supply. The shield to ground directly or through an RC.
+  - **Copy Tiliqua.** Its motherboard routes the same Soldiercrab's USB from the same M.2 socket to a USB-C receptacle, in open KiCad files.
 - **Measure first.** On codec2, drive channel 1's transmit at full scale and read channel 2's receive. Its traces are short, so this is the floor set by the codec and front end. It tells how much isolation the long runs need.
 
 ## 5.5 The FPGA and USB
@@ -282,7 +289,7 @@ On cost alone, no: the A32 and the Digiface are owned, and the game is not for s
 
 ## 9.11 Changes in Rev 11
 
-— Renamed from `switchboard-v2-audio-io-handoff.md`, Mark's request, 2026-12-23: the audio board's design document, no longer a handoff; "the converter board" is now "the audio board" throughout. Firmware updates through the Tiliqua, Mark's choice, 2026-12-23 (§5.5): no JTAG header on the audio board; the module moves to the Tiliqua to be written. One module is enough; the pin map's outputs drive nothing the Tiliqua drives.
+— Renamed from `switchboard-v2-audio-io-handoff.md`, Mark's request, 2026-12-23: the audio board's design document, no longer a handoff; "the converter board" is now "the audio board" throughout. Firmware updates through the Tiliqua, Mark's choice, 2026-12-23 (§5.5): no JTAG header on the audio board; the module moves to the Tiliqua to be written. One module is enough; the pin map's outputs drive nothing the Tiliqua drives. USB routing (§5.4.2), Mark's request, 2026-12-23: a 90Ω pair from the M.2 edge to USB-C, short and matched, ESD, CC resistors; copy Tiliqua's.
 
 ## 9.10 Changes in Rev 10
 
