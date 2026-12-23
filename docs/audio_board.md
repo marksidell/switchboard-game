@@ -1,10 +1,10 @@
 **Switchboard Game**
 
-**Version 2: Replacing the Audio I/O Hardware**
+**Version 2: The Audio Board**
 
-*Rev 10. The changes in each revision are in §9.*
+*Rev 11. The changes in each revision are in §9.*
 
-A proposal for a second version of the game's audio hardware: a converter board of our own in place of the Ferrofish A32, driven by an FPGA that is itself the USB audio interface, so the RME Digiface goes too. It began in a design discussion on 2026-11-29 in a session that did not have the project's documents; Rev 2 checked it against them, Rev 3 moves the codecs off the line boards and works out the cabling and the analog front end, Rev 4 puts in the codec's datasheet figures, Rev 5 makes USB on the converter board the plan, with the Digiface stage set aside, Rev 6 prototypes on Tiliqua's expansion ports, Rev 7 records a trial build showing 32 channels of USB audio fit the ECP5-25K, Rev 8 gives every channel the tap's output gain, Rev 9 adds a ninth codec for the loudspeaker, and Rev 10 records the plan for the board's layout. Nothing here has been built or tested. Items marked UNVERIFIED are from recollection, not from a datasheet or a measurement, and need checking before any schematic work. The AK4619VN figures are from its datasheet, AKM 200900082-E-00 of 2021/06, read from a third-party copy (§References); check them against AKM's own before the schematic.
+The design document for the second version of the game's audio hardware: a converter board of our own in place of the Ferrofish A32, driven by an FPGA that is itself the USB audio interface, so the RME Digiface goes too. It began in a design discussion on 2026-11-29 in a session that did not have the project's documents; Rev 2 checked it against them, Rev 3 moves the codecs off the line boards and works out the cabling and the analog front end, Rev 4 puts in the codec's datasheet figures, Rev 5 makes USB on the converter board the plan, with the Digiface stage set aside, Rev 6 prototypes on Tiliqua's expansion ports, Rev 7 records a trial build showing 32 channels of USB audio fit the ECP5-25K, Rev 8 gives every channel the tap's output gain, Rev 9 adds a ninth codec for the loudspeaker, and Rev 10 records the plan for the board's layout. Nothing here has been built or tested. Items marked UNVERIFIED are from recollection, not from a datasheet or a measurement, and need checking before any schematic work. The AK4619VN figures are from its datasheet, AKM 200900082-E-00 of 2021/06, read from a third-party copy (§References); check them against AKM's own before the schematic.
 
 # 1. Why This Came Up
 
@@ -172,6 +172,9 @@ Mark's plan, 2026-12-03, worked out in discussion after codec2's layout (`codec_
 - **Ground.** USB ground reaches the converter board. The line side is still isolated by the transformers.
 - **Not from scratch.** USB audio in an FPGA has been done in the open: adat-usb2-audio-interface, a 32-channel UAC2 interface on a Cyclone IV that enumerates on Linux, and Tiliqua, an ECP5 with an AK4619 and a high-speed USB PHY, whose `usb_audio` gateware borrows from it. Both are in Amaranth, on the LUNA USB core (§References).
 - **The FPGA as a module.** Soldiercrab, Tiliqua's FPGA module, is sold on its own: the ECP5-25K, the ULPI PHY, 32MB of RAM and 16MB of flash, in an M.2 socket, needing only 3.3V and JTAG. On the converter board it would leave the hardest parts to solder, the FPGA and the PHY, already assembled and tested, and the prototype's gateware would carry over unchanged. A trial build says the 25K part is big enough (§5.5.1). Its M.2 edge carries 47 user I/O at 3.3V, JTAG apart (Soldiercrab R3's map in Tiliqua's `platform.py`); nine codecs over SPI need 34: SDIN, SDOUT and a chip select each, MCLK, BICK, LRCK, the SPI clock and two data lines, and PDN.
+- **Firmware updates through the Tiliqua,** Mark's choice, 2026-12-23. The converter board has no JTAG header and no programmer of its own. To update it, the Soldiercrab moves to the Tiliqua, the bitstream is written over the Tiliqua's dbg port to flash address 0, where the ECP5 loads it at power-up, and the module moves back. Two consequences:
+  - **One module is enough.** The Tiliqua serves only as the programmer; its bootloader is not needed and is overwritten. A second Soldiercrab is needed only to use the Tiliqua as itself again, and would serve as a spare for the installed board.
+  - **The pin map.** In the Tiliqua, the converter board's bitstream runs from power-up until it is overwritten, a few seconds. A pin the converter board drives must not be one the Tiliqua also drives: its codec's SDOUT, the encoder, the touch sensor, and the like. Put the converter board's outputs only on pins that are inputs or unconnected on the Tiliqua, the ex0 and ex1 PMOD pins first, checked against Soldiercrab R3's map in Tiliqua's `platform.py`.
 - **The fallback** is an off-the-shelf XMOS xcore.ai 32×32 UAC2 board, with TDM to the codecs, if the USB gateware proves too much.
 - **The Digiface stage, set aside at Rev 5.** Rev 1 to Rev 4 put four ADAT optical links to the existing Digiface first, which kept the PC side unchanged but needed an ADAT transmitter and receiver ×4 and the Digiface slaved to an ADAT input. It stays possible: the codec half of the board is the same either way.
 
@@ -276,6 +279,10 @@ On cost alone, no: the A32 and the Digiface are owned, and the game is not for s
 - Coolaudio V1402 datasheet (ADAT decoder, fallback): https://www.coolaudio.com/docs/COOLAUDIO_V1402_DATASHEET.pdf
 
 # 9. Revision History
+
+## 9.11 Changes in Rev 11
+
+— Renamed from `switchboard-v2-audio-io-handoff.md`, Mark's request, 2026-12-23: the audio board's design document, no longer a handoff. Firmware updates through the Tiliqua, Mark's choice, 2026-12-23 (§5.5): no JTAG header on the converter board; the module moves to the Tiliqua to be written. One module is enough; the pin map's outputs drive nothing the Tiliqua drives.
 
 ## 9.10 Changes in Rev 10
 

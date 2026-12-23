@@ -4,13 +4,13 @@
 
 *Rev 6. The changes in each revision are in §10.*
 
-A small board with one AK4619VN codec and two line channels, each with a receive path and a transmit path. It plugs into Tiliqua's ex0 expansion port and connects to two strips of a station board: the operator tap and an ordinary station. It is the prototype of `switchboard-v2-audio-io-handoff.md` §5.7, built to test the converter board's analog front end (§5.3 there) on real strips before the 32-channel board is laid out. This document is the design; the schematic and the PCB are in `kicad/codec2/` (§9). Nothing here has been built. Part numbers are JLCPCB's (LCSC) as listed on 2026-11-29 and checked again on 2026-12-02, all in stock.
+A small board with one AK4619VN codec and two line channels, each with a receive path and a transmit path. It plugs into Tiliqua's ex0 expansion port and connects to two strips of a station board: the operator tap and an ordinary station. It is the prototype of `audio_board.md` §5.7, built to test the converter board's analog front end (§5.3 there) on real strips before the 32-channel board is laid out. This document is the design; the schematic and the PCB are in `kicad/codec2/` (§9). Nothing here has been built. Part numbers are JLCPCB's (LCSC) as listed on 2026-11-29 and checked again on 2026-12-02, all in stock.
 
 # 1. What the Board Does
 
 - **Codec.** One AK4619VN, the FPGA's clock slave, configured over I²C. Two of its four ADC inputs and two of its four DAC outputs are used. The other two of each are left unconnected, as the datasheet allows for unused pins (§5.3 there).
 - **Digital side.** A PMOD connector with eurorack-pmod's pinout, so Tiliqua's existing gateware finds the codec where it expects one (§2.1).
-- **Line side.** Two channels on 5-pin headers, each a receive pair and a transmit pair. The default stuffing suits the station boards as they are, with no rework (§2.2). The same board, restuffed, tests the one-pair wiring of handoff §5.2.
+- **Line side.** Two channels on 5-pin headers, each a receive pair and a transmit pair. The default stuffing suits the station boards as they are, with no rework (§2.2). The same board, restuffed, tests the one-pair wiring of `audio_board.md` §5.2.
 - **Supplies.** Its own 5V from a bench supply for the output drivers, and a low-noise 3.3V regulator for the codec's analog supply. The PMOD's 3.3V powers only the codec's digital interface (§3.1).
 
 # 2. Connections
@@ -46,7 +46,7 @@ One 1×5 pin header per channel, 2.54mm, male and vertical: J3 for channel 1, J4
 | 4 | TX− | J105 cold | wire link to pin 2 |
 | 5 | G | the D-Sub ground pin, or nothing | nothing |
 
-**Two-pair mode** connects to a station board exactly as the A32 does today: receive from J104, the strip's 1kΩ Rx08/Rx09 in series; transmit into J105, through the strip's Rx10/Rx11. The board's own series resistors are then 0Ω (§3.3, §3.4), and the network the codec sees is the A32's. **One-pair mode** is handoff §5.2: the strip's Rx08/Rx09 linked, Rx10/Rx11 out, the secondary on one pair. The board's series resistors become 1kΩ 0.1%, and the two pairs are joined at the terminal.
+**Two-pair mode** connects to a station board exactly as the A32 does today: receive from J104, the strip's 1kΩ Rx08/Rx09 in series; transmit into J105, through the strip's Rx10/Rx11. The board's own series resistors are then 0Ω (§3.3, §3.4), and the network the codec sees is the A32's. **One-pair mode** is `audio_board.md` §5.2: the strip's Rx08/Rx09 linked, Rx10/Rx11 out, the secondary on one pair. The board's series resistors become 1kΩ 0.1%, and the two pairs are joined at the terminal.
 
 For the prototype use board 3, two-pair mode, with TASCAM DB25 breakout cables on its J104 and J105 (`station_circuit.md` §7.6):
 
@@ -161,14 +161,14 @@ UnB out ── Rn12 ── Cn09 10µ ── TX−
 +5V ── Cn10 100n at Un pin 8
 ```
 
-- **The gain**: 1.51 on one leg and −1.51 on the other, a differential gain of 3.02, +9.6dB. The DAC's full scale, 2.83Vpp or 1.0V RMS, becomes 3.0V RMS across the pair, about +11.8dBu. Each leg then swings 0.36–4.64V around VBIAS, inside the TLV9062's rail-to-rail output on 5V. Every channel is built the same, at the tap's gain (handoff §5.3); station channels are turned down in software.
+- **The gain**: 1.51 on one leg and −1.51 on the other, a differential gain of 3.02, +9.6dB. The DAC's full scale, 2.83Vpp or 1.0V RMS, becomes 3.0V RMS across the pair, about +11.8dBu. Each leg then swings 0.36–4.64V around VBIAS, inside the TLV9062's rail-to-rail output on 5V. Every channel is built the same, at the tap's gain (`audio_board.md` §5.3); station channels are turned down in software.
 - **Rn07 is through-hole**, an axial resistor on a 10.16mm pitch plugged into two Mill-Max 0667 pin receptacles, so its value can be changed by hand to try other gains. Use small-body resistors, Yageo MFR-12 or the like: their 0.45mm leads go in easily, where a standard ¼W lead, about 0.6mm, is at the receptacle's 0.64mm limit. It alone sets the gain: each leg is 1 + Rn07/10kΩ, and UnB copies UnA. 0Ω gives +6.0dB differential, 5.1kΩ +9.6dB, 10kΩ +12.0dB. Above about 6kΩ a leg clips before the DAC reaches full scale, so a larger value wants the software level turned down to match. Cn06 stays: with Rn07 at 47kΩ its corner is still 34kHz.
 - **The DAC's load** is Rn06, 100kΩ, far above the 10kΩ minimum. Cn04 into it is a 1.6Hz corner.
 - **Cn05** makes UnA's DC gain 1, so its output sits at VBIAS whatever the gain, and UnB follows. Rn08·Cn05 is a 3.4Hz corner.
 - **Cn06, Cn07**, 100pF, roll the drivers off above about 300kHz.
 - **Rn11, Rn12**: 0Ω in two-pair mode, where the strip's Rx10/Rx11 are the series resistors; 1kΩ 0.1% in one-pair mode.
 - **Cn08, Cn09** block DC from the winding. The two legs sit at the same 2.5V, so without them only the op-amps' offset difference would drive DC, a few µA through 2kΩ. The capacitors keep it at zero if an op-amp fails to a rail: then 2.5mA would flow, enough to bias a small core. The two in series, 5µF, into at least 2.6kΩ is a 12Hz corner.
-- **Muting.** At power-down the DAC outputs go to high impedance, each driver's input rests at VBIAS, and both legs sit at 2.5V, so the line hears nothing. At power-up VBIAS rises slowly enough that both legs move together (§3.1). Soft mute in the codec covers the clocks starting and stopping; the gateware holds it until they are stable (handoff §5.3).
+- **Muting.** At power-down the DAC outputs go to high impedance, each driver's input rests at VBIAS, and both legs sit at 2.5V, so the line hears nothing. At power-up VBIAS rises slowly enough that both legs move together (§3.1). Soft mute in the codec covers the clocks starting and stopping; the gateware holds it until they are stable (`audio_board.md` §5.3).
 
 ## 3.5 Line Ground, Rn13
 
@@ -186,7 +186,7 @@ At the codec's full scale, with the drivers' gain of 3.02:
 | Own transmit at its ADC, at driver full scale | about +10dBu: the secondary is lightly loaded, about 17kΩ | about 0dBu: the line's 600Ω loads the secondary |
 | ADC full scale | +8.2dBu at −6dB input gain; +2.2dBu at 0dB | the same |
 
-So channel 1 would clip its own ADC if the driver ran at full scale. It never does: the tap's output carries only the operator tone, 10dB under full scale. Rn03 is there to try if that changes. The ADC's own full scale, "±2.83Vpp" for the differential input in the datasheet's table, is taken here as 2.83Vpp across the pair. Confirm that against AKM's own datasheet (handoff §7, question 2): if it is per pin, every ADC figure here moves 6dB in our favour.
+So channel 1 would clip its own ADC if the driver ran at full scale. It never does: the tap's output carries only the operator tone, 10dB under full scale. Rn03 is there to try if that changes. The ADC's own full scale, "±2.83Vpp" for the differential input in the datasheet's table, is taken here as 2.83Vpp across the pair. Confirm that against AKM's own datasheet (`audio_board.md` §7, question 2): if it is per pin, every ADC figure here moves 6dB in our favour.
 
 # 5. Layout
 
@@ -294,16 +294,16 @@ In order. Each step needs the one before it. Write down what each step finds, th
 6. **USB.** The board's channels on portland as part of Tiliqua's USB sound card. The bench tools run against it by device name.
 7. **Channel to channel, no station board.** In two-pair mode, wire J3's TX+ and TX− (pins 3, 4) to J4's RX+ and RX− (pins 1, 2), and J4's TX to J3's RX, plus to plus, in short twisted pairs.
    - **Level.** Driver full scale is +11.8dBu and the ADC's +8.2dBu at its lowest input gain, so set the input gain to −6dB and play at −10dBFS or lower. Above about −4dBFS the receiving ADC clips and its clamps conduct. That does no harm through the 220Ω, but it spoils the reading.
-   - **Gain end to end.** Expect −10dBFS out to come back at about −6.4dBFS: the driver's +9.6dB less the ADC's 6dB more headroom at −6dB input gain. This also settles handoff §7 question 2. If the ADC's "±2.83Vpp" is per pin, the reading comes back about 6dB lower.
+   - **Gain end to end.** Expect −10dBFS out to come back at about −6.4dBFS: the driver's +9.6dB less the ADC's 6dB more headroom at −6dB input gain. This also settles `audio_board.md` §7 question 2. If the ADC's "±2.83Vpp" is per pin, the reading comes back about 6dB lower.
    - **Noise floor and THD** of a whole path, with `pilot_loopback_test`.
-   - **Crosstalk.** Drive channel 1 only. Channel 2's receive carries the signal. Channel 1's own receive has no hybrid, so what it hears is the board's own transmit-to-receive crosstalk. Then the same with channel 2 driven. This is the floor the converter board's layout is designed against (handoff §5.4.2).
+   - **Crosstalk.** Drive channel 1 only. Channel 2's receive carries the signal. Channel 1's own receive has no hybrid, so what it hears is the board's own transmit-to-receive crosstalk. Then the same with channel 2 driven. This is the floor the converter board's layout is designed against (`audio_board.md` §5.4.2).
    - Nothing here loads the driver: the far input is high-impedance. Drive into a line is step 8's.
-8. **The strips, two-pair mode,** on board 3 as today, with the A32's network: the checks in handoff §5.7.
+8. **The strips, two-pair mode,** on board 3 as today, with the A32's network: the checks in `audio_board.md` §5.7.
    - Noise floor, level, THD and crosstalk with `pilot_loopback_test`.
    - The tap's tone out with headroom, and back unclipped.
    - The pilot detector's purity check.
    - Ring clicks with a station rung.
-9. **One pair, the converter board's cabling** (handoff §5.2). With Rn11/Rn12 still 0Ω, the driver must be kept off the pair by 1kΩ in each transmit leg, or it holds the pair and the receive hears only its own transmit. So fit matched axial 1kΩ resistors (0.1%, or 1% measured to match) in series with the TX wires, joined to RX at the far end: TX+ to RX+, TX− to RX−. The other choice is to restuff Rn11/Rn12 to 1kΩ. Three ways, changed by which D-subs are plugged:
+9. **One pair, the converter board's cabling** (`audio_board.md` §5.2). With Rn11/Rn12 still 0Ω, the driver must be kept off the pair by 1kΩ in each transmit leg, or it holds the pair and the receive hears only its own transmit. So fit matched axial 1kΩ resistors (0.1%, or 1% measured to match) in series with the TX wires, joined to RX at the far end: TX+ to RX+, TX− to RX−. The other choice is to restuff Rn11/Rn12 to 1kΩ. Three ways, changed by which D-subs are plugged:
 
    | Plugged | TX series | What it is |
    |---|---|---|
@@ -321,7 +321,7 @@ In order. Each step needs the one before it. Write down what each step finds, th
 
 - **The driver.** Tiliqua's `EurorackPmod` also drives eurorack-pmod's EEPROM, LED controller, jack-detect expander and touch sensor, at 0x52, 0x05, 0x18 and 0x37, none of which this board has. A variant for a bare AK4619 is needed, or a check that the driver carries on past absent chips.
 - **The codec's registers.** Its configuration is a register list in the gateware (`AK4619VN_CFG_48KHZ`): ADC inputs differential, the input gain per channel, and the DAC soft mute. eurorack-pmod's values are a starting point, not ours.
-- **USB.** Tiliqua's `xbeam-ex` build already exposes 12 in and 12 out over USB with expansion boards on ex0 and ex1; that, or the 32-channel `usb_audio` of handoff §5.5.1, carries this board's channels to portland.
+- **USB.** Tiliqua's `xbeam-ex` build already exposes 12 in and 12 out over USB with expansion boards on ex0 and ex1; that, or the 32-channel `usb_audio` of `audio_board.md` §5.5.1, carries this board's channels to portland.
 - **The PC side.** The board's channels arrive on Tiliqua's sound card, not the Digiface, on another clock. The bench tools take a device name and can run against it; `sbaudio` would need a second instance on Tiliqua's card alone. The game itself stays on the A32 until the converter board.
 
 # 9. The KiCad Project
@@ -360,4 +360,4 @@ The codec's symbol, `AK4619VN`, is in `kicad/lib/switchboard.kicad_sym`, its pin
 
 ## 10.1 Rev 1
 
-— First version, Mark's request, 2026-11-29: one AK4619VN on Tiliqua's ex0 with eurorack-pmod's PMOD pinout; two channels with the receive and transmit front ends of handoff §5.3, every channel at the tap's gain; two-pair mode for the station boards as built and one-pair mode by restuffing; its own 5V from USB-C and a low-noise AVDD; parts from JLCPCB's library.
+— First version, Mark's request, 2026-11-29: one AK4619VN on Tiliqua's ex0 with eurorack-pmod's PMOD pinout; two channels with the receive and transmit front ends of `audio_board.md` §5.3, every channel at the tap's gain; two-pair mode for the station boards as built and one-pair mode by restuffing; its own 5V from USB-C and a low-noise AVDD; parts from JLCPCB's library.
