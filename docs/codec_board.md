@@ -2,7 +2,7 @@
 
 **Two-Channel Codec Prototype Board**
 
-*Rev 6. The changes in each revision are in §10.*
+*Rev 7. The changes in each revision are in §10.*
 
 A small board with one AK4619VN codec and two line channels, each with a receive path and a transmit path. It plugs into Tiliqua's ex0 expansion port and connects to two strips of a station board: the operator tap and an ordinary station. It is the prototype of `audio_board.md` §5.7, built to test the audio board's analog front end (§5.3 there) on real strips before the 32-channel board is laid out. This document is the design; the schematic and the PCB are in `kicad/codec2/` (§9). Nothing here has been built. Part numbers are JLCPCB's (LCSC) as listed on 2026-11-29 and checked again on 2026-12-02, all in stock.
 
@@ -17,7 +17,9 @@ A small board with one AK4619VN codec and two line channels, each with a receive
 
 ## 2.1 J1, the PMOD Connector
 
-A 2×6 pin header, 2.54mm, male and vertical, cabled to Tiliqua's ex0 with a PMOD extension ribbon. The TLQ-EXPANDER ships with a male-to-female one; check the gender of ex0 when the Tiliqua arrives and buy a cable to match. Pin numbers are the PMOD standard: 1–6 on the top row, 7–12 below, 5 and 11 ground, 6 and 12 3.3V. KiCad's own 2×6 header footprint numbers its pads the other way, 1 and 2 across the rows, so J1 uses `switchboard:PMOD_2x06_P2.54mm_Vertical`, the same header with its pads numbered as PMOD's. The signals are from Tiliqua's `PMODProvider` (`tiliqua/periph/eurorack_pmod.py`):
+A 2×6 pin header, 2.54mm, male and vertical, cabled to Tiliqua's ex0 with a PMOD extension ribbon. The TLQ-EXPANDER ships with a male-to-female one; check the gender of ex0 when the Tiliqua arrives and buy a cable to match. Pin numbers are the PMOD standard: 1–6 on the top row, 7–12 below, 5 and 11 ground, 6 and 12 3.3V. KiCad's own 2×6 header footprint numbers its pads the other way, 1 and 2 across the rows, so J1 uses `switchboard:PMOD_2x06_P2.54mm_Vertical`, the same header with its pads numbered as PMOD's.
+
+**The board as built has J1's rows swapped.** Through a straight PMOD cable, male to female with pin 1 marked at both ends, ex0's pin 1 meets J1's pin 7, 2 meets 8, and so on: no orientation of the plug puts them right, since turning it end for end also reverses each row. Found 2026-12-25 at bring-up, step 3 of §7: PDN read LRCK's 1.6V and SCL read SDIN1's 0.4V on J5, the codec stayed in reset, and the FPGA's SDA input, wired to the codec's idle SDOUT1, read every byte as acknowledged. The swap also kept Tiliqua's USB2 from connecting while codec2 was on ex0 (`audio_board.md` §7, question 8). The fix on this board is the header moved to the underside, which mirrors it; with it moved, USB2 connects, the registers read back as written, and each channel's own transmit returns at −0.5dB with −85dB into the other. The library footprint is corrected; the PCB still has the old one (§9). The signals are from Tiliqua's `PMODProvider` (`tiliqua/periph/eurorack_pmod.py`):
 
 | Pin | Signal | Direction | Codec pin |
 |---|---|---|---|
@@ -284,7 +286,7 @@ In order. Each step needs the one before it. Write down what each step finds, th
    - About 40mA drawn.
    - +5V after Q1 within a few millivolts of the supply.
    - AVDD 3.3V, VBIAS 2.5V, both legs of each driver at 2.5V.
-2. **The PMOD cable, checked before it carries power.** A 2×6 IDC ribbon, 15cm at most, with a double-male header at the ex0 end if ex0 is female. Unkeyed headers let a socket go on turned 180°, which swaps pin 1 with pin 12 and puts 3.3V on a signal. Mark the ribbon's stripe as pin 1 at both ends, and with Tiliqua unpowered, meter J1 pin 6 to ex0's 3.3V and J1 pin 5 to its ground.
+2. **The PMOD cable, checked before it carries power.** A straight 2×6 PMOD cable, male at ex0 and female at J1, 15cm at most. Unkeyed headers let a socket go on turned 180°, which swaps pin 1 with pin 12 and puts 3.3V on a signal. With Tiliqua unpowered, meter J1 pin 6 to ex0's 3.3V and J1 pin 5 to its ground, and then the rows, which the power pins cannot show: ex0 pin 1 to J5's SDIN1 and ex0 pin 7 to J5's SCL (§2.1).
 3. **On Tiliqua, J1 connected, before any gateware of ours.** TVDD 3.3V. Run a stock bitstream that does not use ex0; `xbeam-ex`, for one, expects expansion boards there.
 4. **Clocks and I²C.** With a test bitstream:
    - MCLK 12.288MHz, BICK and LRCK 48kHz on J5.
@@ -330,9 +332,13 @@ In order. Each step needs the one before it. Write down what each step finds, th
 
 The codec's symbol, `AK4619VN`, is in `kicad/lib/switchboard.kicad_sym`, its pins from the datasheet's §5; the footprint is KiCad's `QFN-32-1EP_5x5mm_P0.5mm_EP3.7x3.7mm_ThermalVias`, for the package's 3.70mm pad (datasheet §11.1). Its nine vias are drilled 0.2mm, so the board's minimum hole is 0.2mm.
 
-`codec2.kicad_pcb` is Mark's layout, 2026-12-02. DRC is clean and the board matches the schematic. The JLCPCB files are plot output, not tracked: Gerbers and separate PTH and NPTH drill files from `kicad-cli pcb export gerbers` and `export drill`, the placement file from `export pos`, and the BOM from `kicad-cli sch export bom`, with the parts that carry no LCSC number or are marked DNP left out. Those are J1–J5 and R107/R207, fitted by hand, and R103/R203 and R113/R213, not fitted.
+`codec2.kicad_pcb` is Mark's layout, 2026-12-02. DRC is clean and the board matches the schematic. Its J1 is the footprint as it was, rows swapped (§2.1); for another run, update J1 from the library and re-route its twelve pads, or put J1 on the bottom, as the rework does. The JLCPCB files are plot output, not tracked: Gerbers and separate PTH and NPTH drill files from `kicad-cli pcb export gerbers` and `export drill`, the placement file from `export pos`, and the BOM from `kicad-cli sch export bom`, with the parts that carry no LCSC number or are marked DNP left out. Those are J1–J5 and R107/R207, fitted by hand, and R103/R203 and R113/R213, not fitted.
 
 # 10. Revision History
+
+## 10.7 Rev 7
+
+— J1's rows swapped, found at bring-up 2026-12-25 (§2.1): a straight PMOD cable meets pin 1 at pin 7. It also kept Tiliqua's USB2 from connecting. The header goes to the underside on this board; `switchboard:PMOD_2x06_P2.54mm_Vertical` mirrored, so pin 1 is in the other row; the PCB keeps the old footprint (§9). The cable check (§7 step 2) now meters the rows, and names a straight male-to-female cable, not an IDC ribbon.
 
 ## 10.6 Rev 6
 

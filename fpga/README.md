@@ -26,6 +26,10 @@ cd gateware
 
 Keep Tiliqua's USB cable short. A cable of several metres gave CRC errors, a whole packet lost each time, about 25 a second on portland and a few in ten minutes on eliza; a short one gave none in ten minutes. If the board must sit far from the host, put a powered USB 2.0 hub near it.
 
+On eliza, USB2 must go to a USB-A port, with an A-to-C cable. With a C-to-C cable into eliza's USB-C port, nothing enumerates, stock build or ours: no bitstream without a CPU sets the Tiliqua's TUSB322 to device mode (Tiliqua's xbeam firmware does, for this reason). portland's port accepted C-to-C. dbg has its own CC resistors and works either way.
+
+Codec2 as built has J1's rows swapped (`docs/codec_board.md` §2.1); with them so, USB2 never connected while codec2 was on ex0, and the codec stayed in reset. With the header moved, codec2 can be connected from power-up. The driver retries the codec's configuration about once a second until the registers read back as written, so it can also be plugged in after the bitstream starts.
+
 After a flash the bootloader autoboots the slot it last started; to start another, hold the encoder for 3 s and pick it.
 
 ## Soak test

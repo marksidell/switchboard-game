@@ -262,6 +262,7 @@ On cost alone, no: the A32 and the Digiface are owned, and the game is not for s
 5. What happens on loss of USB, or of the host: the DACs muted (§5.3).
 6. The FPGA part and package, including whether it can be hand-assembled.
 7. The loudspeaker output: settled at Rev 9, a ninth codec (§5.5).
+8. **Tiliqua's USB2 with codec2 on ex0,** found 2026-12-24. With codec2 cabled to ex0 while Tiliqua loads a bitstream, stock or ours, USB2 never connects: the host sees no attempt at all. With the ribbon at ex0 but not at codec2's J1, or codec2 plugged in after the bitstream is running, USB2 works. The same with codec2's 5V on or off, and with its bench supply disconnected. No ex0 pin is shared on Tiliqua or is an ECP5 configuration pin. Cause unknown; to be found with a scope on Tiliqua's 3.3V and the ex0 lines while the FPGA configures. It matters here: the audio board's codecs are always present when its FPGA configures. Found 2026-12-25: codec2's J1 has its rows swapped (`codec_board.md` §2.1), so all of this was with FPGA pins wired to the wrong codec pins. With the header moved, the same day, USB2 connects with codec2 on ex0 from power-up and the codec configures: closed, the swap was the cause.
 
 # 8. Rough Cost (Prices Seen 2026-11-29)
 
@@ -290,7 +291,7 @@ On cost alone, no: the A32 and the Digiface are owned, and the game is not for s
 
 ## 9.11 Changes in Rev 11
 
-— Renamed from `switchboard-v2-audio-io-handoff.md`, Mark's request, 2026-12-23: the audio board's design document, no longer a handoff; "the converter board" is now "the audio board" throughout. Firmware updates through the Tiliqua, Mark's choice, 2026-12-23 (§5.5): no JTAG header on the audio board; the module moves to the Tiliqua to be written. One module is enough; the pin map's outputs drive nothing the Tiliqua drives. An ESP32-P4 in place of the FPGA, Mark's question, 2026-12-23, rejected (§4): the AK4619 cannot share a TDM data line, so nine codecs need nine lines each way and the P4 has three; 36 channels over its USB is unshown. USB routing (§5.4.2), Mark's request, 2026-12-23: a 90Ω pair from the M.2 edge to USB-C, short and matched, ESD, CC resistors; copy Tiliqua's.
+— Renamed from `switchboard-v2-audio-io-handoff.md`, Mark's request, 2026-12-23: the audio board's design document, no longer a handoff; "the converter board" is now "the audio board" throughout. Firmware updates through the Tiliqua, Mark's choice, 2026-12-23 (§5.5): no JTAG header on the audio board; the module moves to the Tiliqua to be written. One module is enough; the pin map's outputs drive nothing the Tiliqua drives. Open question 8: Tiliqua's USB2 does not connect when codec2 is on ex0 while a bitstream loads; closed 2026-12-25, codec2's J1 rows were swapped. An ESP32-P4 in place of the FPGA, Mark's question, 2026-12-23, rejected (§4): the AK4619 cannot share a TDM data line, so nine codecs need nine lines each way and the P4 has three; 36 channels over its USB is unshown. USB routing (§5.4.2), Mark's request, 2026-12-23: a 90Ω pair from the M.2 edge to USB-C, short and matched, ESD, CC resistors; copy Tiliqua's.
 
 ## 9.10 Changes in Rev 10
 

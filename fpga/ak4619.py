@@ -14,6 +14,11 @@ and does its own I2C:
   4. Release reset (RSTN) and soft mute. After that the bus is quiet except
      when the mute changes.
 
+If the configuration write is not acknowledged, or the read-back does not
+match (no board on the port yet: with nothing on SDA the ECP5's default
+pull-down reads as an acknowledge), wait ~1 s and start again from step 1,
+so the board can be plugged in after the bitstream starts.
+
 Status, for the top level to show: cfg_ack (the codec acknowledged the
 configuration write), readback_done, readback_ok, and nacks (a saturating
 count of failed transactions).
@@ -66,6 +71,7 @@ class BareAK4619(wiring.Component):
 
     PDN_LOW_CYC  = 2**20  # ~17 ms at 60 MHz
     PDN_WAIT_CYC = 2**23  # ~140 ms
+    RETRY_CYC    = 2**26  # ~1.1 s between attempts while the codec does not answer
 
     pins:  Out(EurorackPmodPinSignature())
     i_cal:  In(stream.Signature(data.ArrayLayout(ASQ, 4)))
@@ -129,7 +135,7 @@ class BareAK4619(wiring.Component):
         m.submodules.rom = rom = Memory(shape=unsigned(8), depth=n, init=self.CFG)
         rd = rom.read_port(domain="comb")
         idx = Signal(range(n + 1))
-        delay = Signal(range(self.PDN_WAIT_CYC + 1))
+        delay = Signal(range(self.RETRY_CYC + 1))
 
         # Read-back compare, running beside the FSM: every byte that arrives is
         # checked against the ROM in order.
@@ -187,8 +193,17 @@ class BareAK4619(wiring.Component):
             with m.State("CFG-WAIT"):
                 with m.If(~ctl.status.busy):
                     nack_check()
-                    m.d.sync += self.cfg_ack.eq(~ctl.status.error)
-                    m.next = "RB-REG"
+                    m.d.sync += [self.cfg_ack.eq(~ctl.status.error), delay.eq(0)]
+                    with m.If(ctl.status.error):
+                        m.next = "RETRY"
+                    with m.Else():
+                        m.next = "RB-REG"
+            with m.State("RETRY"):
+                m.d.sync += delay.eq(delay + 1)
+                with m.If(delay == self.RETRY_CYC):
+                    m.d.sync += [pdn.eq(0), delay.eq(0),
+                                 have00.eq(self.CFG[0x00]), have14.eq(self.CFG[0x14])]
+                    m.next = "PDN-LOW"
 
             # Read-back: register address 0x00, then n reads.
             with m.State("RB-REG"):
@@ -206,11 +221,13 @@ class BareAK4619(wiring.Component):
             with m.State("RB-WAIT"):
                 with m.If(~ctl.status.busy & ctl.status.rx_empty):
                     nack_check()
-                    m.d.sync += [
-                        self.readback_done.eq(1),
-                        self.readback_ok.eq(~ctl.status.error & ~rb_bad & (rb_idx == n)),
-                    ]
-                    m.next = "IDLE"
+                    ok = ~ctl.status.error & ~rb_bad & (rb_idx == n)
+                    m.d.sync += [self.readback_done.eq(1), self.readback_ok.eq(ok),
+                                 delay.eq(0)]
+                    with m.If(ok):
+                        m.next = "IDLE"
+                    with m.Else():
+                        m.next = "RETRY"
 
             # Run: write 0x00 and 0x14 only when what they should hold changes.
             with m.State("IDLE"):

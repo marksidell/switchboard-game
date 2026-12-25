@@ -2,6 +2,8 @@
 the calibration writes, and the run-state writes when the mute changes.
 No I2C target is modelled: SDA reads 0, so every byte is ACKed and reads
 return 0 (so read-back must report a mismatch).
+SIM_ABSENT=N holds SDA high (no board, every byte NACKed) for the first N
+cycles, to check the retry.
 Run from Tiliqua's gateware dir: pdm run python ~/s/sbgame/fpga/test/sim_ak4619.py"""
 import os, sys
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), ".."))
@@ -11,6 +13,8 @@ import ak4619
 
 ak4619.BareAK4619.PDN_LOW_CYC = 100
 ak4619.BareAK4619.PDN_WAIT_CYC = 200
+ak4619.BareAK4619.RETRY_CYC = 5000
+ABSENT = int(os.environ.get("SIM_ABSENT", "0"))
 
 class Clk:
     def is_192khz(self): return False
@@ -26,9 +30,11 @@ async def bench(ctx):
     ctl = dut  # signals via ctx
     t = 0; pdn_rise = None; muted_off = False
     ctx.set(dut.codec_mute, 1)
-    while t < 400000:
+    ctx.set(dut.pins.i2c.sda.i, 1 if ABSENT else 0)
+    while t < 600000:
         await ctx.tick()
         t += 1
+        if t == ABSENT: ctx.set(dut.pins.i2c.sda.i, 0)
         if pdn_rise is None and ctx.get(dut.pins.pdn_d): pdn_rise = t
         s = dut._sim_ctl
         if ctx.get(s.i.valid) and ctx.get(s.i.ready):
