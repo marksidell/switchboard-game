@@ -2,7 +2,7 @@
 
 **Two-Channel Codec Prototype Board**
 
-*Rev 7. The changes in each revision are in §10.*
+*Rev 8. The changes in each revision are in §10.*
 
 A small board with one AK4619VN codec and two line channels, each with a receive path and a transmit path. It plugs into Tiliqua's ex0 expansion port and connects to two strips of a station board: the operator tap and an ordinary station. It is the prototype of `audio_board.md` §5.7, built to test the audio board's analog front end (§5.3 there) on real strips before the 32-channel board is laid out. This document is the design; the schematic and the PCB are in `kicad/codec2/` (§9). Nothing here has been built. Part numbers are JLCPCB's (LCSC) as listed on 2026-11-29 and checked again on 2026-12-02, all in stock.
 
@@ -151,8 +151,8 @@ RX− ── Rn02 ──┴── Cn02 1µ ──┬── Rn05 220Ω ──┴�
 One TLV9062 dual op-amp per channel, Un (U3 for channel 1, U4 for channel 2), on 5V:
 
 ```text
-AOUTn ── Cn04 1µ ──┬── UnA (+)          UnA: non-inverting, gain 1 + Rn07/Rn08 = 1.51
-                   Rn06 100k            UnA (−) ── Rn07 5.1k ‖ Cn06 100p ── UnA out
+AOUTn ── Cn04 1µ ──┬── UnA (+)          UnA: non-inverting, gain 1 + Rn07/Rn08 = 2.5
+                   Rn06 100k            UnA (−) ── Rn07 15k ‖ Cn06 100p ── UnA out
                    │                    UnA (−) ── Rn08 10k ── Cn05 4.7µ ── GND
                  VBIAS
 UnA out ── Rn09 10k ── UnB (−)          UnB: inverting, gain −1
@@ -163,8 +163,8 @@ UnB out ── Rn12 ── Cn09 10µ ── TX−
 +5V ── Cn10 100n at Un pin 8
 ```
 
-- **The gain**: 1.51 on one leg and −1.51 on the other, a differential gain of 3.02, +9.6dB. The DAC's full scale, 2.83Vpp or 1.0V RMS, becomes 3.0V RMS across the pair, about +11.8dBu. Each leg then swings 0.36–4.64V around VBIAS, inside the TLV9062's rail-to-rail output on 5V. Every channel is built the same, at the tap's gain (`audio_board.md` §5.3); station channels are turned down in software.
-- **Rn07 is through-hole**, an axial resistor on a 10.16mm pitch plugged into two Mill-Max 0667 pin receptacles, so its value can be changed by hand to try other gains. Use small-body resistors, Yageo MFR-12 or the like: their 0.45mm leads go in easily, where a standard ¼W lead, about 0.6mm, is at the receptacle's 0.64mm limit. It alone sets the gain: each leg is 1 + Rn07/10kΩ, and UnB copies UnA. 0Ω gives +6.0dB differential, 5.1kΩ +9.6dB, 10kΩ +12.0dB. Above about 6kΩ a leg clips before the DAC reaches full scale, so a larger value wants the software level turned down to match. Cn06 stays: with Rn07 at 47kΩ its corner is still 34kHz.
+- **The gain**: 2.5 on one leg and −2.5 on the other, a differential gain of 5.0, +14.0dB. The DAC's full scale, measured, is 0.5V RMS, 1.41Vpp, at each output pin: half the datasheet's 2.83Vpp, which is not per pin (§4). It becomes 2.5V RMS across the pair, about +10.2dBu. Each leg then swings 0.73–4.27V around VBIAS, inside the TLV9062's rail-to-rail output on 5V. Every channel is built the same, at the tap's gain (`audio_board.md` §5.3); station channels are turned down in software.
+- **Rn07 is through-hole**, an axial resistor on a 10.16mm pitch plugged into two Mill-Max 0667 pin receptacles, so its value can be changed by hand to try other gains. Use small-body resistors, Yageo MFR-12 or the like: their 0.45mm leads go in easily, where a standard ¼W lead, about 0.6mm, is at the receptacle's 0.64mm limit. It alone sets the gain: each leg is 1 + Rn07/10kΩ, and UnB copies UnA. 0Ω gives +6.0dB differential, 5.1kΩ +9.6dB, 10kΩ +12.0dB, 15kΩ +14.0dB, 18kΩ +15.0dB. Above about 19kΩ a leg reaches its rails, 0.4V and 4.6V, before the DAC reaches full scale, so a larger value wants the software level turned down to match. Cn06 stays: with Rn07 at 15kΩ its corner is 106kHz.
 - **The DAC's load** is Rn06, 100kΩ, far above the 10kΩ minimum. Cn04 into it is a 1.6Hz corner.
 - **Cn05** makes UnA's DC gain 1, so its output sits at VBIAS whatever the gain, and UnB follows. Rn08·Cn05 is a 3.4Hz corner.
 - **Cn06, Cn07**, 100pF, roll the drivers off above about 300kHz.
@@ -178,17 +178,17 @@ Terminal pin 5, G, goes to board ground through Rn13, a 0Ω position left unfitt
 
 # 4. Levels
 
-At the codec's full scale, with the drivers' gain of 3.02:
+At the codec's full scale, with the drivers' gain of 5.0 (Rn07 15kΩ). Measured on codec2, 2026-12-26, with AVDD at 3.3V: the DAC's full scale is 0.5V RMS at each pin, and the ADC's is 1.65V RMS across the pair, +6.6dBu, at −6dB input gain.
 
 | | Channel 1, the tap | Channel 2, a station |
 |---|---|---|
 | Wanted on the line | the operator tone, +1.6dBu at the driver, as at the A32 today | speech and pilot |
-| Full scale at the driver | +11.8dBu | +11.8dBu |
-| Headroom over the tone | about 10dB | — |
-| Own transmit at its ADC, at driver full scale | about +10dBu: the secondary is lightly loaded, about 17kΩ | about 0dBu: the line's 600Ω loads the secondary |
-| ADC full scale | +8.2dBu at −6dB input gain; +2.2dBu at 0dB | the same |
+| Full scale at the driver | +10.2dBu | +10.2dBu |
+| Headroom over the tone | 8.6dB | — |
+| Own transmit at its ADC, at driver full scale | about +8.4dBu: the secondary is lightly loaded, about 17kΩ | about −1.6dBu: the line's 600Ω loads the secondary |
+| ADC full scale | +6.6dBu at −6dB input gain; +0.6dBu at 0dB | the same |
 
-So channel 1 would clip its own ADC if the driver ran at full scale. It never does: the tap's output carries only the operator tone, 10dB under full scale. Rn03 is there to try if that changes. The ADC's own full scale, "±2.83Vpp" for the differential input in the datasheet's table, is taken here as 2.83Vpp across the pair. Confirm that against AKM's own datasheet (`audio_board.md` §7, question 2): if it is per pin, every ADC figure here moves 6dB in our favour.
+So channel 1 would clip its own ADC if its DAC ran above about −3.6dBFS. It does not: the tap's output carries only the operator tone, 8.6dB under full scale, and the tone comes back 5dB under the ADC's. A fault or a full-scale glitch on the tap would clip its ADC and conduct its clamps, harmlessly through the 220Ω; Rn03 is there to try if that matters. The datasheet's "±2.83Vpp" for the ADC is across the pair, near enough, and its 2.83Vpp for the DAC is not per pin: both measured, 2026-12-26 (§7 step 7). With Rn07 at 5.1kΩ, as first fitted, full scale at the driver was +5.8dBu, 4.2dB over the tone.
 
 # 5. Layout
 
@@ -251,7 +251,7 @@ JLCPCB assembles the SMD parts. The through-hole parts are hand-soldered: the co
 | Rn01, Rn02, Rn11, Rn12 | 0Ω (two-pair) | 0603 | C21189 | basic | |
 | | 1kΩ 0.1% (one-pair) | 0603 | C110776 | extended | 814,345 |
 | R1, R2, R7, R8, Rn08, Rn09, Rn10 | 10kΩ 1% | 0603 | C25804 | basic | |
-| Rn07 | 5.1kΩ 1%, axial, MFR-12 (the gain, §3.4) | THT, plugged in | hand-fitted | | |
+| Rn07 | 15kΩ 1%, axial, MFR-12 (the gain, §3.4) | THT, plugged in | hand-fitted | | |
 | | Mill-Max 0667-0-15-15-30-27-10-0, two per Rn07 | 1.45mm hole | hand-fitted | | |
 | R14, R15 | 4.7kΩ 1% | 0603 | C23162 | basic | |
 | Rn06 | 100kΩ 1% | 0603 | C25803 | basic | |
@@ -280,7 +280,7 @@ The coupling capacitors in the signal path, Cn01, Cn02 and Cn04, are X7R ceramic
 
 In order. Each step needs the one before it. Write down what each step finds, the numbers as measured, beside the step.
 
-**On arrival.** The finish is OSP, which solders well for a few months, so fit the through-hole parts soon: J1 to J5, and the Mill-Max receptacles for R107 and R207 with 5.1kΩ in them.
+**On arrival.** The finish is OSP, which solders well for a few months, so fit the through-hole parts soon: J1 to J5, and the Mill-Max receptacles for R107 and R207 with 15kΩ in them.
 
 1. **Power alone, no J1.** The bench supply at 5.0V, limit 100mA.
    - About 40mA drawn.
@@ -295,8 +295,8 @@ In order. Each step needs the one before it. Write down what each step finds, th
 5. **Loopback through the FPGA.** Each input to its own output, no USB, checked with a signal generator and the AD3.
 6. **USB.** The board's channels on portland as part of Tiliqua's USB sound card. The bench tools run against it by device name.
 7. **Channel to channel, no station board.** In two-pair mode, wire J3's TX+ and TX− (pins 3, 4) to J4's RX+ and RX− (pins 1, 2), and J4's TX to J3's RX, plus to plus, in short twisted pairs.
-   - **Level.** Driver full scale is +11.8dBu and the ADC's +8.2dBu at its lowest input gain, so set the input gain to −6dB and play at −10dBFS or lower. Above about −4dBFS the receiving ADC clips and its clamps conduct. That does no harm through the 220Ω, but it spoils the reading.
-   - **Gain end to end.** Expect −10dBFS out to come back at about −6.4dBFS: the driver's +9.6dB less the ADC's 6dB more headroom at −6dB input gain. This also settles `audio_board.md` §7 question 2. If the ADC's "±2.83Vpp" is per pin, the reading comes back about 6dB lower.
+   - **Level.** Driver full scale is +10.2dBu and the ADC's +6.6dBu at its lowest input gain, so set the input gain to −6dB and play at −10dBFS or lower. Above about −4dBFS the receiving ADC clips and its clamps conduct. That does no harm through the 220Ω, but it spoils the reading.
+   - **Gain end to end.** −10dBFS out comes back at −6.6dBFS, measured 2026-12-26 on portland, both directions within 0.2dB; harmonics −103dBFS and below, and −86 to −90dB of the tone back in the sending channel. With Rn07 at 5.1kΩ it came back at −11dBFS, 4.5dB under the −6.4dBFS expected then: at −10dBFS the DAC put 158mV RMS on U3 pin 3, not 316mV, and 473mV across TX±, measured with the AD3. That settled `audio_board.md` §7 question 2.
    - **Noise floor and THD** of a whole path, with `pilot_loopback_test`.
    - **Crosstalk.** Drive channel 1 only. Channel 2's receive carries the signal. Channel 1's own receive has no hybrid, so what it hears is the board's own transmit-to-receive crosstalk. Then the same with channel 2 driven. This is the floor the audio board's layout is designed against (`audio_board.md` §5.4.2).
    - Nothing here loads the driver: the far input is high-impedance. Drive into a line is step 8's.
@@ -335,6 +335,10 @@ The codec's symbol, `AK4619VN`, is in `kicad/lib/switchboard.kicad_sym`, its pin
 `codec2.kicad_pcb` is Mark's layout, 2026-12-02. DRC is clean and the board matches the schematic. Its J1 is the footprint as it was, rows swapped (§2.1); for another run, update J1 from the library and re-route its twelve pads, or put J1 on the bottom, as the rework does. The JLCPCB files are plot output, not tracked: Gerbers and separate PTH and NPTH drill files from `kicad-cli pcb export gerbers` and `export drill`, the placement file from `export pos`, and the BOM from `kicad-cli sch export bom`, with the parts that carry no LCSC number or are marked DNP left out. Those are J1–J5 and R107/R207, fitted by hand, and R103/R203 and R113/R213, not fitted.
 
 # 10. Revision History
+
+## 10.8 Rev 8
+
+— Levels measured, 2026-12-26 (§3.4, §4, §7 step 7): the DAC's full scale is 0.5V RMS at each pin, half the 1.0V RMS assumed; the ADC's is +6.6dBu across the pair at −6dB input gain, not +8.2dBu. With Rn07 at 5.1kΩ the driver's full scale was +5.8dBu, 4.2dB over the operator tone. Rn07 now 15kΩ, Mark's choice: a differential gain of 5.0, +10.2dBu, 8.6dB over the tone, each leg 0.73–4.27V; −10dBFS channel to channel comes back at −6.6dBFS. Rn07's limit is about 19kΩ, not 6kΩ. The tap's own ADC clips only above about −3.6dBFS on its DAC.
 
 ## 10.7 Rev 7
 
