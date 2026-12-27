@@ -2,7 +2,7 @@
 
 **Two-Channel Codec Prototype Board**
 
-*Rev 9. The changes in each revision are in §10.*
+*Rev 10. The changes in each revision are in §10.*
 
 A small board with one AK4619VN codec and two line channels, each with a receive path and a transmit path. It plugs into Tiliqua's ex0 expansion port and connects to two strips of a station board: the operator tap and an ordinary station. It is the prototype of `audio_board.md` §5.7, built to test the audio board's analog front end (§5.3 there) on real strips before the 32-channel board is laid out. This document is the design; the schematic and the PCB are in `kicad/codec2/` (§9). Nothing here has been built. Part numbers are JLCPCB's (LCSC) as listed on 2026-11-29 and checked again on 2026-12-02, all in stock.
 
@@ -311,6 +311,7 @@ In order. Each step needs the one before it. Write down what each step finds, th
      - Tap to station 22, 90–108dB; idle −98dBFS RMS on station 22, −96dBFS on the tap less trunk 3's pilot.
      - Station 22 rung through trunk 2, on-hook: nothing on either ADC above −78dBFS. Off-hook and on-hook: a −80dBFS blip. The ring overlap, ring into an off-hook station, needs the switchboard: the controller will not ring a seized trunk.
      - Station 22 to trunk 2 on the A32, off-hook, 1kHz at −20dBFS: −44.9dBFS at the A32; trunk 2 to station 22, −32.7dBFS at codec2, harmonics −105dBFS. The A32's own stations 1–3 to trunks 5–7 measured the same way, both directions −41.8 to −41.9dBFS within 0.1dB. So codec2 sends 3dB less and hears 9dB more than the A32 at the same dBFS: trims, in `sbaudio`.
+     - At 24-bit samples (the gateware had been 16), station 22's idle is −103 to −104dBFS RMS, against −98; a −100dBFS tone on the tap returns at −98.8dBFS.
      - USB36C2's idle loopback, codec inputs to its outputs, oscillated on the strips, each channel hearing its own transmit: the gateware now plays silence when USB is idle (`fpga/README.md`).
 
 9. **One pair, not done.** The audio board keeps two pairs per channel (`audio_board.md` §5.2, Rev 13), so one-pair mode, Rn01/Rn02 and Rn11/Rn12 at 1kΩ with the strips reworked, is not tested. The board can still be restuffed for it.
@@ -331,6 +332,10 @@ The codec's symbol, `AK4619VN`, is in `kicad/lib/switchboard.kicad_sym`, its pin
 `codec2.kicad_pcb` is Mark's layout, 2026-12-02. DRC is clean and the board matches the schematic. Its J1 is the footprint as it was, rows swapped (§2.1); for another run, update J1 from the library and re-route its twelve pads, or put J1 on the bottom, as the rework does. The JLCPCB files are plot output, not tracked: Gerbers and separate PTH and NPTH drill files from `kicad-cli pcb export gerbers` and `export drill`, the placement file from `export pos`, and the BOM from `kicad-cli sch export bom`, with the parts that carry no LCSC number or are marked DNP left out. Those are J1–J5 and R107/R207, fitted by hand, and R103/R203 and R113/R213, not fitted.
 
 # 10. Revision History
+
+## 10.10 Rev 10
+
+— 24-bit samples, 2026-12-26 (§7 step 8): station 22's idle −103 to −104dBFS, against −98 at 16 bits.
 
 ## 10.9 Rev 9
 

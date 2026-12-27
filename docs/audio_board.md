@@ -2,7 +2,7 @@
 
 **Version 2: The Audio Board**
 
-*Rev 13. The changes in each revision are in §9.*
+*Rev 14. The changes in each revision are in §9.*
 
 The design document for the second version of the game's audio hardware: an audio board of our own in place of the Ferrofish A32, driven by an FPGA that is itself the USB audio interface, so the RME Digiface goes too. It began in a design discussion on 2026-11-29 in a session that did not have the project's documents; Rev 2 checked it against them, Rev 3 moves the codecs off the line boards and works out the cabling and the analog front end, Rev 4 puts in the codec's datasheet figures, Rev 5 makes USB on the audio board the plan, with the Digiface stage set aside, Rev 6 prototypes on Tiliqua's expansion ports, Rev 7 records a trial build showing 32 channels of USB audio fit the ECP5-25K, Rev 8 gives every channel the tap's output gain, Rev 9 adds a ninth codec for the loudspeaker, and Rev 10 records the plan for the board's layout. Nothing here has been built or tested. Items marked UNVERIFIED are from recollection, not from a datasheet or a measurement, and need checking before any schematic work. The AK4619VN figures are from its datasheet, AKM 200900082-E-00 of 2021/06, read from a third-party copy (§References); check them against AKM's own before the schematic.
 
@@ -260,14 +260,14 @@ If the tap passes, every other strip is easier.
 | 1 | The operator tone through the switchboard: the tap's 9kHz to a station, a station's pilot and speech to the tap | codec2 on the tap and station 22; a cord from the tap to a station on board 1 or 2, on the A32; bench tools on both interfaces | yes |
 | 2 | The ring overlap, ring into an off-hook station, the clamps' case | the same; the operator rings station 22 off-hook; capture codec2, and the AD3 on station 22's receive pair for the voltage (§7, question 3) | yes |
 | 3 | The pilot detector: noise, THD, crosstalk, and the purity check that shows whether codec and USB share a clock | `pilot_loopback_test` on Tiliqua alone: slots 1–2 on codec2's channels, 3–32 on the gateware's loopback | no |
-| 4 | 24-bit samples | the gateware's path is 16-bit (`fpga/README.md`); codec2's idle −97dBFS is near 16-bit's own floor, so the codec's is not yet seen. Change it, then repeat 3 | no |
+| 4 | 24-bit samples | done 2026-12-26: USB36C2 carries 24 bits (`fpga/README.md`); station 22 idle −103 to −104dBFS, against −98 at 16 bits; a −100dBFS tone returns at −98.8 | no |
 | 5 | Muting at power-up, power-down, and loss of USB or the host (§7, question 5) | the AD3 across codec2's TX pair while Tiliqua is power-cycled, USB pulled, and the host program stopped | no |
 | 6 | Cat5 and the DB25 adapter: crosstalk and ring clicks (§7, question 4) | one adapter built; codec2 over Cat5; repeat 2 and 3 | for 2 |
 | 7 | The loudspeaker channel into its 600Ω transformer at +10.2dBm (§5.5) | codec2's channel 2 into the monitor transformer: level and THD | no |
 | 8 | More than one codec: shared clocks, separate data lines | a second codec board on ex1, four channels. Optional; the prototype's only test of scaling | no |
 | 9 | The game on the new hardware | `sbaudio` on Tiliqua, the gateware moving codec2 to slots 22 and 23; the loopback channels look like idle circuits hearing their own pilots. Optional | for a real call |
 
-Order: 3, 4 and 5 on the bench; 1 and 2 in one switchboard session, with 7 if the monitor transformer is at hand; 6 when an adapter exists; 8 and 9 if wanted. Not testable on the prototype, and resting on the layout rules of §5.4.2: crosstalk among nine codecs on one board, and the USB pair's routing.
+Order: 3 and 5 on the bench; 1 and 2 in one switchboard session, with 7 if the monitor transformer is at hand; 6 when an adapter exists; 8 and 9 if wanted. Not testable on the prototype, and resting on the layout rules of §5.4.2: crosstalk among nine codecs on one board, and the USB pair's routing.
 
 ## 5.8 The Alternative Kept: Codecs on the Line Boards
 
@@ -318,6 +318,10 @@ On cost alone, no: the A32 and the Digiface are owned, and the game is not for s
 - Coolaudio V1402 datasheet (ADAT decoder, fallback): https://www.coolaudio.com/docs/COOLAUDIO_V1402_DATASHEET.pdf
 
 # 9. Revision History
+
+## 9.14 Changes in Rev 14
+
+— 24-bit samples, 2026-12-26 (§5.7, check 4 done): the gateware's path was 16 bits; at 24, station 22's idle floor on codec2 is −103 to −104dBFS, against −98, and a −100dBFS tone returns at −98.8dBFS.
 
 ## 9.13 Changes in Rev 13
 

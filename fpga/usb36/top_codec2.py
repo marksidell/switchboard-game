@@ -130,8 +130,9 @@ class USBAudio36Codec2Top(Elaboratable):
         # Status word.
         raw = usbif.i.payload.as_value()
         w = raw.shape().width // N
-        m.d.comb += raw[STATUS*w:(STATUS+1)*w].eq(
-            Cat(ex0.cfg_ack, ex0.readback_done, ex0.readback_ok, C(0, 5), ex0.nacks))
+        # In the top 16 bits of the sample whatever its width (TILIQUA_ASQ_WIDTH).
+        m.d.comb += raw[STATUS*w:(STATUS+1)*w].eq(Cat(C(0, w - 16),
+            ex0.cfg_ack, ex0.readback_done, ex0.readback_ok, C(0, 5), ex0.nacks))
 
         # Status LEDs: Tiliqua's out3 (jack 7) and out2 (jack 6) in manual mode.
         GREEN, RED = -100, 100

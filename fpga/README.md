@@ -21,12 +21,16 @@ cd ~/fpga/tiliqua && git checkout -b usb36 c9efdf7 && git apply ~/s/sbgame/fpga/
 cd gateware
 ../../pdm-venv/bin/pdm run ~/s/sbgame/fpga/usb36/top.py build --name USB36 --brief "36in + 36out, 0-3 codec, 4-35 loopback"
 ../../pdm-venv/bin/pdm flash archive build/usb36-r5/usb36-*.tar.gz --slot 6 --noconfirm
-../../pdm-venv/bin/pdm run ~/s/sbgame/fpga/usb36/top_codec2.py build --name USB36C2 --brief "36ch USB, codec board on ex0 ch 4-5"
+TILIQUA_ASQ_WIDTH=24 ../../pdm-venv/bin/pdm run ~/s/sbgame/fpga/usb36/top_codec2.py build --name USB36C2 --brief "36ch USB, codec board on ex0 ch 4-5, 24-bit"
 ```
+
+`TILIQUA_ASQ_WIDTH=24` carries 24-bit samples end to end; Tiliqua's default is 16, which truncates every sample between the codec and USB (codec2's idle noise read −98dBFS at 16 bits, −104dBFS at 24). The status word stays in the top 16 bits either way.
+
+The 60MHz clock has little margin (61–65MHz), and some placements miss it. `--quiet` hides nextpnr's PASS lines, so a FAIL warning in the build output is the only sign. Try another placement seed: `AMARANTH_nextpnr_opts="--timing-allow-fail --seed 3"` (seed 3 has passed every build so far).
 
 Keep Tiliqua's USB cable short. A cable of several metres gave CRC errors, a whole packet lost each time, about 25 a second on portland and a few in ten minutes on eliza; a short one gave none in ten minutes. If the board must sit far from the host, put a powered USB 2.0 hub near it.
 
-On eliza, USB2 must go to a USB-A port, with an A-to-C cable. With a C-to-C cable into eliza's USB-C port, nothing enumerates, stock build or ours: no bitstream without a CPU sets the Tiliqua's TUSB322 to device mode (Tiliqua's xbeam firmware does, for this reason). portland's port accepted C-to-C. dbg has its own CC resistors and works either way.
+USB-C to USB-C may not enumerate: no bitstream without a CPU sets the Tiliqua's TUSB322 to device mode (Tiliqua's xbeam firmware does). On 2026-12-24 one of eliza's USB-C ports gave nothing with it, stock build or ours; on 12-25 eliza's other one, and portland's, worked. An A-to-C cable always has. dbg has its own CC resistors and works either way.
 
 Codec2 as built has J1's rows swapped (`docs/codec_board.md` §2.1); with them so, USB2 never connected while codec2 was on ex0, and the codec stayed in reset. With the header moved, codec2 can be connected from power-up. The driver retries the codec's configuration about once a second until the registers read back as written, so it can also be plugged in after the bitstream starts.
 
