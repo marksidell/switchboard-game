@@ -25,6 +25,7 @@ sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), ".."
 
 from amaranth import *
 from amaranth.lib import cdc, wiring
+from amaranth.lib.fifo import SyncFIFOBuffered
 
 from ak4619 import BareAK4619
 from tiliqua import usb_audio
@@ -103,16 +104,31 @@ class USBAudio36Codec2Top(Elaboratable):
                 usbif.i.payload[n].eq(pmod0.o_cal.payload[n]),
             ]
 
-        # The codec board: hold its latest ADC frame (it runs on the same audio
-        # clock, a few cycles from Tiliqua's codec), send it to USB with the
-        # tick, and feed its DAC once per tick from USB or, when USB is idle,
-        # with silence. (It once looped its own inputs back when idle; with a
-        # line on a channel, which hears its own transmit, that oscillates.)
-        ex_adc = [Signal.like(ex0.o_cal.payload[0]) for _ in range(2)]
-        m.d.comb += ex0.o_cal.ready.eq(1)
-        with m.If(ex0.o_cal.valid):
-            for k in range(2):
-                m.d.sync += ex_adc[k].eq(ex0.o_cal.payload[k])
+        # The codec board: its ADC frames go through a FIFO, one out per
+        # tick. It runs on the same audio clock as Tiliqua's codec, a few
+        # cycles apart, and the two cross into this domain separately, so
+        # which arrives first varies; holding only the latest frame sent a
+        # frame early about 90 times a second. Popping starts once two frames
+        # are in, so at a tick there is always one; with no tick the FIFO is
+        # kept from filling. Its DAC is fed once per tick from USB or, when
+        # USB is idle, with silence. (It once looped its own inputs back when
+        # idle; with a line on a channel, which hears its own transmit, that
+        # oscillates.)
+        m.submodules.ex_fifo = ex_fifo = SyncFIFOBuffered(
+            width=len(ex0.o_cal.payload.as_value()), depth=8)
+        primed = Signal()
+        m.d.comb += [
+            ex_fifo.w_data.eq(ex0.o_cal.payload.as_value()),
+            ex_fifo.w_en.eq(ex0.o_cal.valid),
+            ex0.o_cal.ready.eq(1),
+            ex_fifo.r_en.eq((tick & primed) | (ex_fifo.r_level >= 5)),
+        ]
+        with m.If(ex_fifo.r_level >= 2):
+            m.d.sync += primed.eq(1)
+        ex_frame = Signal.like(ex0.o_cal.payload)
+        with m.If(tick & primed & ex_fifo.r_rdy):
+            m.d.sync += ex_frame.eq(ex_fifo.r_data)
+        ex_adc = [ex_frame[k] for k in range(2)]
         m.d.comb += ex0.i_cal.valid.eq(dac_valid | (tick & out_idle))
         for k in range(2):
             m.d.comb += [

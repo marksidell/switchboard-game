@@ -26,6 +26,8 @@ TILIQUA_ASQ_WIDTH=24 ../../pdm-venv/bin/pdm run ~/s/sbgame/fpga/usb36/top_codec2
 
 `TILIQUA_ASQ_WIDTH=24` carries 24-bit samples end to end; Tiliqua's default is 16, which truncates every sample between the codec and USB (codec2's idle noise read −98dBFS at 16 bits, −104dBFS at 24). The status word stays in the top 16 bits either way.
 
+Codec2's ADC frames reach USB through a short FIFO. Both codecs run on the audio clock, but their frames cross into the USB clock separately, and which arrives first varies; when the gateware held only codec2's latest frame, about 90 frames a second went out one early, and a tone's noise read −42dBFS where it is now −102.
+
 The 60MHz clock has little margin (61–65MHz), and some placements miss it. `--quiet` hides nextpnr's PASS lines, so a FAIL warning in the build output is the only sign. Try another placement seed: `AMARANTH_nextpnr_opts="--timing-allow-fail --seed 3"` (seed 3 has passed every build so far).
 
 Keep Tiliqua's USB cable short. A cable of several metres gave CRC errors, a whole packet lost each time, about 25 a second on portland and a few in ten minutes on eliza; a short one gave none in ten minutes. If the board must sit far from the host, put a powered USB 2.0 hub near it.
