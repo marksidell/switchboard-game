@@ -2,7 +2,7 @@
 
 **Version 2: The Audio Board**
 
-*Rev 12. The changes in each revision are in §9.*
+*Rev 13. The changes in each revision are in §9.*
 
 The design document for the second version of the game's audio hardware: an audio board of our own in place of the Ferrofish A32, driven by an FPGA that is itself the USB audio interface, so the RME Digiface goes too. It began in a design discussion on 2026-11-29 in a session that did not have the project's documents; Rev 2 checked it against them, Rev 3 moves the codecs off the line boards and works out the cabling and the analog front end, Rev 4 puts in the codec's datasheet figures, Rev 5 makes USB on the audio board the plan, with the Digiface stage set aside, Rev 6 prototypes on Tiliqua's expansion ports, Rev 7 records a trial build showing 32 channels of USB audio fit the ECP5-25K, Rev 8 gives every channel the tap's output gain, Rev 9 adds a ninth codec for the loudspeaker, and Rev 10 records the plan for the board's layout. Nothing here has been built or tested. Items marked UNVERIFIED are from recollection, not from a datasheet or a measurement, and need checking before any schematic work. The AK4619VN figures are from its datasheet, AKM 200900082-E-00 of 2021/06, read from a third-party copy (§References); check them against AKM's own before the schematic.
 
@@ -44,45 +44,57 @@ Nothing commercial matches the A32 on density, connectors and price together. Th
 
 # 5. The Proposed Architecture
 
-One audio board, a homemade A32: nine 4-channel codecs, eight for the circuits and one for the loudspeaker, the analog front ends, and an FPGA that clocks the codecs and is the USB interface (§5.5). The line boards connect to it by one twisted pair per channel, two Cat5 cables per board.
+One audio board, a homemade A32: nine 4-channel codecs, eight for the circuits and one for the loudspeaker, the analog front ends, and an FPGA that clocks the codecs and is the USB interface (§5.5). The line boards connect to it by two twisted pairs per channel, receive and transmit, four Cat5 cables per board through adapters on their DB25s (§5.2).
 
 ## 5.1 An Audio Board, Not Codecs on the Line Boards
 
-- **The four line boards barely change.** Codecs on the boards would mean revising and rebuilding all four, each with a new analog front end. Here they need only a resistor change and a connector adapter (§5.2).
+- **The four line boards barely change.** Codecs on the boards would mean revising and rebuilding all four, each with a new analog front end. Here they need only a connector adapter on each DB25, and no change to the boards themselves (§5.2).
 - **The codecs stay away from the noise.** The line boards switch relays and carry 90V ring, and a switching transient already resets the MCP23017s through their /RESET line (`station_circuit.md` §9.4, `control.md` §6.2). That is a bad place for a 12MHz clock and a 100dB noise floor, and a glitch on a shared bit clock would corrupt every channel at once. The transformers and balanced cables keep all of that out of the converter today, and this keeps it that way.
 - **No new ground problem.** The boards' 24V supply is star-wired from the PSU so that loop current, about 1.5A with every station off-hook, never returns through a conductor the boards share (`station_circuit.md` §10.1). A ribbon tying the boards' logic grounds together, as §5.8 needs, would undo that. Here the line side stays transformer-isolated and balanced, as now.
 - **It can be tested on the bench**, with `pilot_loopback_test` and no switchboard, and swapped back for the A32 if it fails.
 - **The I²C bus and the firmware are untouched.** The codecs are configured from the audio board itself (§5.4).
 
-## 5.2 Cabling: One Pair per Channel
+## 5.2 Cabling: Two Pairs per Channel, on Cat5
 
-The strips' transmit and receive already meet at the transformer secondary (§2). The DB25s carry two pairs per channel only because the 1kΩ resistors Rx08–Rx11 sit on the line board. Move them to the audio board and a channel is one pair: the secondary itself. Eight channels a board is eight pairs, which is two Cat5 cables with four pairs each, eight cables in all where there are eight DB25 looms today.
+Mark's choice, 2026-12-26. The line boards stay as built, with their DB25s and the 1kΩ resistors Rx08–Rx11 on every strip, and the audio board's channels are balanced line inputs and outputs, as the A32's are. Codec2 was measured this way, on the strips as they are (`codec_board.md` §7 step 8). Each channel takes two pairs: receive from J104, transmit into J105, on both kinds of line board (`trunk_circuit.md` §8.2 has the same arrangement).
 
-**The line boards without a revision.** On every strip fit 0Ω links in place of Rx08 and Rx09, and leave Rx10 and Rx11 out. The pins of the board's output D-Sub (J104 on both boards) are then the secondary, and the other D-Sub is unused. A small adapter, a DB25 to two RJ45s, plugs into J104. That is 128 resistor changes over four boards and nothing else. The trunk board has the same Rx08–Rx11 arrangement (`trunk_circuit.md` §8.2), so it takes the same change. A future revision of the boards could carry the RJ45s directly.
+**The DB25 looms go.** They are bulky. In their place a small adapter board plugs into each DB25 and carries two RJ45s, four pairs each: strips 1–4 on one, 5–8 on the other. Eight DB25s, eight adapters, sixteen Cat5 cables. One adapter design serves J104 and J105 on station and trunk boards alike, if their pinouts match the TASCAM 8-channel order; check that against both boards before ordering.
 
-**The audio board** puts the same network back per channel: 1kΩ in each leg to the ADC, 1kΩ in each leg from the DAC driver (§5.3).
+**On the audio board**, two stacked 2×4 RJ45 blocks take the sixteen cables. Each codec's four channels have one receive cable and one transmit cable, a jack above the other (§5.4.2).
+
+**Why two pairs and not one:**
+
+- **No line board changes.** One pair meant 128 resistor changes over four boards, Rx08/Rx09 linked and Rx10/Rx11 out on every strip.
+- **The A32 can come back.** The DB25s are untouched, so the old looms and the A32 plug in again without a change.
+- **Each channel hears less of itself.** With the strips' network between transmit and receive, a channel's own transmit comes back about 10dB lower than through one pair, by estimate; the tap's tone and the echo canceller (`audio.md` §9.4) both have more room.
+- **Any channel is a plain balanced input and output,** for uses other than a line board.
+
+The cost is twice the pairs, sixteen cables where one pair needed eight, and two jacks per codec.
 
 **Things to watch:**
 
+- **Each cable carries one direction.** An adapter on J104 gives receive-only cables and one on J105 transmit-only cables, so a channel's full-level transmit never shares a cable with any channel's receive.
+- **The four pairs are the four twisted pairs,** pins 1–2, 3–6, 4–5 and 7–8 (T568), not adjacent pins.
+- **Jacks without magnetics.** Many stacked RJ45s have Ethernet transformers and LEDs built in. Use plain ones.
 - **PoE.** There is a PoE switch in the rack for the ESP32. An audio cable plugged into it by mistake should get nothing from a standard 802.3af/at port, since a transformer winding fails the 25kΩ detection signature. A passive PoE injector would put 24–48V straight onto the secondaries. Use a distinct cable colour and label both ends.
-- **Crosstalk.** Each cable carries four channels, each with its own transmit at full level beside its neighbours' receive. Twisted pairs at voice and pilot frequencies are very good, better than a typical DB25 loom. Measure it with `pilot_loopback_test`'s crosstalk matrix before trusting it.
-- **Shielding.** The DB25s have a footprint for grounding their shells (R105/R106 on the station board, R102/R103 on the trunk board, unfitted), for ring transients that reach the converter in common mode through Tx01's interwinding capacitance (`station_circuit.md` §7.6). UTP has no shield. If ring clicks in the captured audio, use shielded STP with the shield grounded at the audio board's end only.
+- **Crosstalk.** Twisted pairs at voice and pilot frequencies are very good, better than a DB25 loom. Measure it with `pilot_loopback_test`'s crosstalk matrix before trusting it.
+- **Shielding.** The DB25s have a footprint for grounding their shells (R105/R106 on the station board, R102/R103 on the trunk board, unfitted), for ring transients that reach the converter in common mode through Tx01's interwinding capacitance (`station_circuit.md` §7.6). UTP has no shield. If ring clicks in the captured audio, use shielded STP with the shield grounded at the audio board's end only; shielded stacked jacks cost little more, so fit them from the start.
 
 ## 5.3 The Analog Front End
 
 The A32 does a lot of work a bare codec does not: balanced line drive into a low load, +20dBu of output, switchable per-channel references, and protection. Per channel, from the pair:
 
 ```text
-              ┌─ 1k ─┬─ RC ─ clamp ─ bias to VCOM ─► codec ADC (diff)
-pair (sec.) ══┤
-              └─ 1k ◄─ DC block ◄─ op-amp driver (gain) ◄─ codec DAC (diff)
+receive pair  ══ RC ─ clamp ─ bias to VCOM ─► codec ADC (diff)
+transmit pair ══ DC block ◄─ op-amp driver (gain) ◄─ codec DAC (diff)
+(each pair reaches the secondary through the strip's 1kΩ a leg, Rx08–Rx11)
 ```
 
 **Receive, the pair to the ADC.**
 
 1. **Input.** The AK4619's ADC inputs are differential (IN1P/IN1N to IN4P/IN4N), 25kΩ typical, 17kΩ minimum, with a full scale of 2.83Vpp, about +2.2dBu, proportional to AVDD (0.858 × AVDD). The table gives it as "±2.83Vpp" for the differential input; measured on codec2, it is across the pair: 1.65V RMS, +6.6dBu, at −6dB input gain (`codec_board.md` §4). The secondary floats, which suits a differential input. Bias the inputs as the datasheet's application circuit does, probably by coupling capacitors to internally biased inputs; not from VCOM, which the datasheet says must not be loaded. No ground connection is needed.
-2. **Protection.** The analog inputs' absolute maximum is AVDD + 0.3V. In the ring overlap the secondary sees about 3V RMS (`station_circuit.md` §7.1), about ±4.5V peak, and ring transients can be faster and larger. So clamps are needed: the 1kΩ series resistors and clamp diodes to the rails on each input, or a low-capacitance TVS.
-3. **Filtering.** A small RC — the 1kΩ and a few nF — for RF and the codec's sampling images. The codec's digital decimation filter does the real anti-aliasing at 48kHz, so this part is easy.
+2. **Protection.** The analog inputs' absolute maximum is AVDD + 0.3V. In the ring overlap the secondary sees about 3V RMS (`station_circuit.md` §7.1), about ±4.5V peak, and ring transients can be faster and larger. So clamps are needed: clamp diodes to the rails on each input, behind the strip's 1kΩ and a small series resistor at the codec, as codec2 has (`codec_board.md` §3.3), or a low-capacitance TVS.
+3. **Filtering.** A small RC — the strip's 1kΩ and a few nF — for RF and the codec's sampling images. The codec's digital decimation filter does the real anti-aliasing at 48kHz, so this part is easy.
 4. **Level.** With no hybrid, each ADC hears its own transmit at full strength. Set the ADC's full scale at or above the DAC's level at the secondary, or the ADC clips on its own pilot and tone. The AK4619 has a gain amplifier ahead of each ADC, −6 to +27dB in 3dB steps, set per channel by register: an input trim in the chip that does on the receive side what the A32's switchable references did. At −6dB the full scale is +6.6dBu, measured.
 
 **Transmit, the DAC to the pair. The hard direction.**
@@ -114,7 +126,7 @@ pair (sec.) ══┤
 
 Mark's plan, 2026-12-03, worked out in discussion after codec2's layout (`codec_board.md`). Nothing is drawn yet.
 
-**The arrangement.** A grid of 9 rows by 4 channels, one row per codec. The codecs stand in a column at one end of their rows, beside the digital bus from the FPGA. Each row's RJ45 is at the far end, one jack per codec: four pairs, four channels, one Cat5 cable to a line board (§5.2). Digital stays on the FPGA side of the codecs, and analog stays on the jack side.
+**The arrangement.** A grid of 9 rows by 4 channels, one row per codec. The codecs stand in a column at one end of their rows, beside the digital bus from the FPGA. Each row's jacks are at the far end, two per codec, one above the other: a receive cable and a transmit cable, four pairs each, from the adapters on one line board's DB25s (§5.2). The rows' pitch at that end is then the stacked block's port pitch; take it from the chosen part. Digital stays on the FPGA side of the codecs, and analog stays on the jack side.
 
 - **With the jack at the far end, every signal flows the same way.** Channel 1, next to the codec, has the long run to the jack. Channel 4 has the long run from the codec. Every channel's total trace is about one row long. With the jack at the codec end, channel 4 would carry both long runs.
 - **The codec's pins suit it.** Sides 1 and 4 (pins 1–8, 25–32) are digital, and sides 2 and 3 are analog: inputs on pins 9–16, AOUTs on 22–25. Turn each codec so sides 2 and 3 face its channels. AOUT2R, pin 25, is the exception, at the corner of side 4.
@@ -239,6 +251,24 @@ Then check:
 
 If the tap passes, every other strip is easier.
 
+**Where it stands, 2026-12-26.** Steps 1–4 are done but for `sbaudio` itself: Tiliqua carries 36 channels each way over USB, clean for 10 minutes on a short cable (`fpga/README.md`); codec2's levels are measured and its driver gain set; on board 3 the tap's tone returns unclipped, isolation is 90dB or better, and station 22 to trunk 2 works both ways, within software trims of the A32 (`codec_board.md` §4, §7 steps 7–8). Two pairs per channel is decided (§5.2).
+
+**What remains,** to be sure of the design. Board 3 cannot be split between the A32 and codec2, as its DB25s carry all eight strips; with codec2 on it, its other stations are dead and boards 1 and 2 stay on the A32.
+
+| # | Question | How | Switchboard |
+|---|---|---|---|
+| 1 | The operator tone through the switchboard: the tap's 9kHz to a station, a station's pilot and speech to the tap | codec2 on the tap and station 22; a cord from the tap to a station on board 1 or 2, on the A32; bench tools on both interfaces | yes |
+| 2 | The ring overlap, ring into an off-hook station, the clamps' case | the same; the operator rings station 22 off-hook; capture codec2, and the AD3 on station 22's receive pair for the voltage (§7, question 3) | yes |
+| 3 | The pilot detector: noise, THD, crosstalk, and the purity check that shows whether codec and USB share a clock | `pilot_loopback_test` on Tiliqua alone: slots 1–2 on codec2's channels, 3–32 on the gateware's loopback | no |
+| 4 | 24-bit samples | the gateware's path is 16-bit (`fpga/README.md`); codec2's idle −97dBFS is near 16-bit's own floor, so the codec's is not yet seen. Change it, then repeat 3 | no |
+| 5 | Muting at power-up, power-down, and loss of USB or the host (§7, question 5) | the AD3 across codec2's TX pair while Tiliqua is power-cycled, USB pulled, and the host program stopped | no |
+| 6 | Cat5 and the DB25 adapter: crosstalk and ring clicks (§7, question 4) | one adapter built; codec2 over Cat5; repeat 2 and 3 | for 2 |
+| 7 | The loudspeaker channel into its 600Ω transformer at +10.2dBm (§5.5) | codec2's channel 2 into the monitor transformer: level and THD | no |
+| 8 | More than one codec: shared clocks, separate data lines | a second codec board on ex1, four channels. Optional; the prototype's only test of scaling | no |
+| 9 | The game on the new hardware | `sbaudio` on Tiliqua, the gateware moving codec2 to slots 22 and 23; the loopback channels look like idle circuits hearing their own pilots. Optional | for a real call |
+
+Order: 3, 4 and 5 on the bench; 1 and 2 in one switchboard session, with 7 if the monitor transformer is at hand; 6 when an adapter exists; 8 and 9 if wanted. Not testable on the prototype, and resting on the layout rules of §5.4.2: crosstalk among nine codecs on one board, and the USB pair's routing.
+
 ## 5.8 The Alternative Kept: Codecs on the Line Boards
 
 Rev 1 and Rev 2's design, set aside at Rev 3 (§5.1), kept here in brief in case board revisions happen anyway:
@@ -258,7 +288,7 @@ On cost alone, no: the A32 and the Digiface are owned, and the game is not for s
 1. Whether Tiliqua's `usb_audio` gateware at 32 channels enumerates and runs glitch-free on Linux. It fits and meets timing on the 25K part (§5.5.1); that much is settled.
 2. The AK4619 datasheet, from AKM itself: the input bias and coupling of the application circuit; the second I²C address; register read-back over SPI; TDM slot order and MCLK requirements. Rev 4 settled the rest (§5.3, §5.4).
 3. The ring-overlap and ring-transient voltages actually reaching a secondary, measured, for the clamps of §5.3.
-4. Crosstalk and ring clicks through Cat5 (§5.2), measured on one cable before committing to it.
+4. Crosstalk and ring clicks through Cat5 and the DB25 adapters (§5.2), measured on one adapter and cable before committing to them.
 5. What happens on loss of USB, or of the host: the DACs muted (§5.3).
 6. The FPGA part and package, including whether it can be hand-assembled.
 7. The loudspeaker output: settled at Rev 9, a ninth codec (§5.5).
@@ -267,7 +297,7 @@ On cost alone, no: the A32 and the Digiface are owned, and the game is not for s
 # 8. Rough Cost (Prices Seen 2026-11-29)
 
 - Today: Ferrofish A32 Pro $2,999 + RME Digiface USB $629.
-- v2: 9 codecs, 32 op-amp drivers and the loudspeaker's, an FPGA, a USB PHY, the audio board's PCB, four DB25-to-RJ45 adapters and eight Cat5 cables. Parts only, an estimate and not a quote; or an XMOS board in place of the FPGA and PHY.
+- v2: 9 codecs, 32 op-amp drivers and the loudspeaker's, an FPGA, a USB PHY, the audio board's PCB, eight DB25-to-RJ45 adapters and sixteen Cat5 cables. Parts only, an estimate and not a quote; or an XMOS board in place of the FPGA and PHY.
 - The prototype: a dev board and a small assembled codec board.
 
 **References**
@@ -288,6 +318,10 @@ On cost alone, no: the A32 and the Digiface are owned, and the game is not for s
 - Coolaudio V1402 datasheet (ADAT decoder, fallback): https://www.coolaudio.com/docs/COOLAUDIO_V1402_DATASHEET.pdf
 
 # 9. Revision History
+
+## 9.13 Changes in Rev 13
+
+— Two pairs per channel, Mark's choice, 2026-12-26 (§5.2, rewritten; §5, §5.1, §5.3, §5.4.2, §7, §8). The line boards stay as built, the strips' 1kΩ network included, and the audio board's channels are balanced line inputs and outputs. The DB25 looms give way to an adapter on each DB25, two RJ45s of four pairs, sixteen Cat5 cables in all, into two stacked 2×4 RJ45 blocks on the audio board. Each cable carries one direction. One pair, and its 128 resistor changes, not taken; the A32 can still plug back in. Where the prototype stands, and the nine checks that remain, in order (§5.7).
 
 ## 9.12 Changes in Rev 12
 

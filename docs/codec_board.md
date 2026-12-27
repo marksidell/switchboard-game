@@ -2,7 +2,7 @@
 
 **Two-Channel Codec Prototype Board**
 
-*Rev 8. The changes in each revision are in §10.*
+*Rev 9. The changes in each revision are in §10.*
 
 A small board with one AK4619VN codec and two line channels, each with a receive path and a transmit path. It plugs into Tiliqua's ex0 expansion port and connects to two strips of a station board: the operator tap and an ordinary station. It is the prototype of `audio_board.md` §5.7, built to test the audio board's analog front end (§5.3 there) on real strips before the 32-channel board is laid out. This document is the design; the schematic and the PCB are in `kicad/codec2/` (§9). Nothing here has been built. Part numbers are JLCPCB's (LCSC) as listed on 2026-11-29 and checked again on 2026-12-02, all in stock.
 
@@ -305,19 +305,15 @@ In order. Each step needs the one before it. Write down what each step finds, th
    - The tap's tone out with headroom, and back unclipped.
    - The pilot detector's purity check.
    - Ring clicks with a station rung.
-9. **One pair, the audio board's cabling** (`audio_board.md` §5.2). With Rn11/Rn12 still 0Ω, the driver must be kept off the pair by 1kΩ in each transmit leg, or it holds the pair and the receive hears only its own transmit. So fit matched axial 1kΩ resistors (0.1%, or 1% measured to match) in series with the TX wires, joined to RX at the far end: TX+ to RX+, TX− to RX−. The other choice is to restuff Rn11/Rn12 to 1kΩ. Three ways, changed by which D-subs are plugged:
+   - **Results, 2026-12-26,** on portland, Rn07 15kΩ, J3 on the tap's strip 7 and J4 on station 22's strip 6, with an Ethernet loop on the line side joining stations 21–24 to trunks 1–4 (so the tap's line went to trunk 3):
+     - The tap's 9kHz tone at −8.6dBFS, its planned level, comes back on its own ADC at −6.5dBFS, unclipped; its 2nd harmonic −65dBFS. At 1kHz the 3rd harmonic is −61dBc, the strip's transformer, not the codec (−103dBc on the bench).
+     - Station 22's own transmit comes back 11dB under the tap's, its line loading the secondary; 3rd harmonic −78dBc.
+     - Tap to station 22, 90–108dB; idle −98dBFS RMS on station 22, −96dBFS on the tap less trunk 3's pilot.
+     - Station 22 rung through trunk 2, on-hook: nothing on either ADC above −78dBFS. Off-hook and on-hook: a −80dBFS blip. The ring overlap, ring into an off-hook station, needs the switchboard: the controller will not ring a seized trunk.
+     - Station 22 to trunk 2 on the A32, off-hook, 1kHz at −20dBFS: −44.9dBFS at the A32; trunk 2 to station 22, −32.7dBFS at codec2, harmonics −105dBFS. The A32's own stations 1–3 to trunks 5–7 measured the same way, both directions −41.8 to −41.9dBFS within 0.1dB. So codec2 sends 3dB less and hears 9dB more than the A32 at the same dBFS: trims, in `sbaudio`.
+     - USB36C2's idle loopback, codec inputs to its outputs, oscillated on the strips, each channel hearing its own transmit: the gateware now plays silence when USB is idle (`fpga/README.md`).
 
-   | Plugged | TX series | What it is |
-   |---|---|---|
-   | J104 and J105, not joined | none | two-pair, step 8, the reference |
-   | J104 only, joined | 1kΩ a leg | one pair through the strip's Rx08/Rx09, no card rework |
-   | J104 and J105, joined | 1kΩ a leg | both pairs joined: 500Ω a leg on the strip |
-
-   In each, on a station strip and on the tap, measure:
-   - The receive level at the ADC.
-   - The transmit level at the line, or at the secondary for the tap.
-   - **The channel's own transmit at its ADC, against the far end's.** By estimate, one pair through 2kΩ on the strip makes this about 12dB worse than today: the ADC sits outside the strip's resistors, nearer the driver. The tap's own tone must still arrive unclipped, and the echo canceller has more to take out (`audio.md` §9.4). If it is too much, a hybrid on the audio board subtracts a scaled copy of the driver, in an op-amp or digitally.
-   - By the same estimate, a station line loses about 5dB each way, the tap under 1dB.
+9. **One pair, not done.** The audio board keeps two pairs per channel (`audio_board.md` §5.2, Rev 13), so one-pair mode, Rn01/Rn02 and Rn11/Rn12 at 1kΩ with the strips reworked, is not tested. The board can still be restuffed for it.
 
 # 8. Gateware and Software
 
@@ -335,6 +331,10 @@ The codec's symbol, `AK4619VN`, is in `kicad/lib/switchboard.kicad_sym`, its pin
 `codec2.kicad_pcb` is Mark's layout, 2026-12-02. DRC is clean and the board matches the schematic. Its J1 is the footprint as it was, rows swapped (§2.1); for another run, update J1 from the library and re-route its twelve pads, or put J1 on the bottom, as the rework does. The JLCPCB files are plot output, not tracked: Gerbers and separate PTH and NPTH drill files from `kicad-cli pcb export gerbers` and `export drill`, the placement file from `export pos`, and the BOM from `kicad-cli sch export bom`, with the parts that carry no LCSC number or are marked DNP left out. Those are J1–J5 and R107/R207, fitted by hand, and R103/R203 and R113/R213, not fitted.
 
 # 10. Revision History
+
+## 10.9 Rev 9
+
+— Step 8 measured on board 3, 2026-12-26 (§7): the tap's tone unclipped, isolation, idle noise, ringing on-hook, and the station 22 to trunk 2 path against the A32's own stations. Step 9, one pair, dropped: the audio board keeps two pairs (`audio_board.md` Rev 13).
 
 ## 10.8 Rev 8
 

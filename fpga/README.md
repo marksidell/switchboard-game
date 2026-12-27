@@ -3,7 +3,7 @@
 Prototype gateware for the v2 audio interface (`docs/audio_board.md` §5.5–5.7), on a Tiliqua R5 (Soldiercrab R3, ECP5-25K).
 
 - `usb36/top.py`: a 36-in, 36-out, 48 kHz USB Audio Class 2 device. Channels 0–3 go to and from Tiliqua's own codec; channels 4–35 loop back, paced by the codec's sample clock.
-- `usb36/top_codec2.py`: the same with the two-channel codec board (`docs/codec_board.md`) on ex0, as USB channels 4–5; 6–34 loop back and 35 is a status word. With nothing playing over USB, the board's inputs loop to its outputs inside the FPGA. Status LEDs on Tiliqua's out3 (configuration acknowledged) and out2 (register read-back matched): green good, red bad.
+- `usb36/top_codec2.py`: the same with the two-channel codec board (`docs/codec_board.md`) on ex0, as USB channels 4–5; 6–34 loop back and 35 is a status word. With nothing playing over USB, the board's outputs are silent. Status LEDs on Tiliqua's out3 (configuration acknowledged) and out2 (register read-back matched): green good, red bad.
 - `ak4619.py`: the driver for that board's bare AK4619: PDN timing, its register list (differential inputs, −6 dB input gain) with read-back, and Tiliqua's I2S TDM core and calibrator at identity. `test/sim_ak4619.py` simulates its start-up.
 - `tiliqua-usb36.patch`: our changes to Tiliqua's shared `usb_audio` code, against Tiliqua commit c9efdf7:
   - the packet size is capped at the 1024-byte high-speed limit, so more than 32 channels fit;

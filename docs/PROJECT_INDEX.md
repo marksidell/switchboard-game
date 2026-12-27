@@ -29,7 +29,7 @@ of this file.
 | `trunk_circuit.md` | **5.57** | Trunk interface, 8 circuits: constant-current loop feed, seizure detection, ring relay, the Grandstream ATA on trunk 8. |
 | `headset.md` | **2** | Receiver low-pass for the operator's headset and station 24's 500 set: design, the measurements behind it, the response in place. |
 | `ring_generator.md` | **79** | Ring generator: H-bridge, transformer, and the Olimex ESP32 that is the system's I²C master. |
-| `codec_board.md` | **8** | Two-channel codec prototype board for Tiliqua's ex0: one AK4619VN, the tap and a station strip, bench-supply powered. Schematic and PCB in `kicad/codec2/`. |
+| `codec_board.md` | **9** | Two-channel codec prototype board for Tiliqua's ex0: one AK4619VN, the tap and a station strip, bench-supply powered. Schematic and PCB in `kicad/codec2/`. |
 
 The KiCad drawing guides for all three boards are in `archive/`, as records of how the schematics were drawn. The boards are built, and the guides are not kept current; the trunk guide's §7 still has the PCB netclasses and stack-up.
 
@@ -39,7 +39,7 @@ The KiCad drawing guides for all three boards are in `archive/`, as records of h
 |---|---|---|
 | `real_phone.md` | **5** | How the decision for a real telephone on the board was reached, adopted 2026-10-23. |
 | `grandstream_trunk.md` | **7** | Bench notes on a Grandstream HT80x V2 ATA on a trunk jack. The design is `trunk_circuit.md` §4.5. |
-| `audio_board.md` | **12** | Design of the v2 audio board: nine codecs and an FPGA, itself the USB interface, in place of the A32 and the Digiface; one twisted pair per channel. Nothing built. |
+| `audio_board.md` | **13** | Design of the v2 audio board: nine codecs and an FPGA, itself the USB interface, in place of the A32 and the Digiface; one twisted pair per channel. Nothing built. |
 | `lenny-spec.txt` | — | Mark's spec for Lenny mode, as he wrote it. The design is `game_control.md` §8. |
 
 ## Task briefs

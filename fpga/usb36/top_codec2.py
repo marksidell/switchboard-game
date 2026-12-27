@@ -10,9 +10,9 @@ USB channels, both directions:
            bit 2  register read-back matched the configuration
            bits 8-15  failed I2C transactions, saturating at 255
 
-When nothing has played over USB for 10 ms, the codec board's inputs loop to
-its own outputs inside the FPGA (codec_board.md 7, step 5). Playing to
-channels 4-5 takes the outputs over.
+When nothing has played over USB for 10 ms, the codec board's outputs are
+silent. (They once looped its inputs back, for codec_board.md 7 step 5; with
+a line on a channel, which hears its own transmit, that oscillated.)
 
 LEDs on Tiliqua's out3 and out2 jacks: out3 green = configuration
 acknowledged, red = not; out2 green = read-back matched, red = mismatch, dark
@@ -106,7 +106,8 @@ class USBAudio36Codec2Top(Elaboratable):
         # The codec board: hold its latest ADC frame (it runs on the same audio
         # clock, a few cycles from Tiliqua's codec), send it to USB with the
         # tick, and feed its DAC once per tick from USB or, when USB is idle,
-        # from its own inputs.
+        # with silence. (It once looped its own inputs back when idle; with a
+        # line on a channel, which hears its own transmit, that oscillates.)
         ex_adc = [Signal.like(ex0.o_cal.payload[0]) for _ in range(2)]
         m.d.comb += ex0.o_cal.ready.eq(1)
         with m.If(ex0.o_cal.valid):
@@ -116,7 +117,7 @@ class USBAudio36Codec2Top(Elaboratable):
         for k in range(2):
             m.d.comb += [
                 usbif.i.payload[EX + k].eq(ex_adc[k]),
-                ex0.i_cal.payload[k].eq(Mux(out_idle, ex_adc[k], dac[EX + k])),
+                ex0.i_cal.payload[k].eq(Mux(out_idle, 0, dac[EX + k])),
             ]
         # Unused DAC2 slots: silence.
         for k in range(2, 4):
