@@ -2,7 +2,7 @@
 
 **Two-Channel Codec Prototype Board**
 
-*Rev 11. The changes in each revision are in §10.*
+*Rev 12. The changes in each revision are in §10.*
 
 A small board with one AK4619VN codec and two line channels, each with a receive path and a transmit path. It plugs into Tiliqua's ex0 expansion port and connects to two strips of a station board: the operator tap and an ordinary station. It is the prototype of `audio_board.md` §5.7, built to test the audio board's analog front end (§5.3 there) on real strips before the 32-channel board is laid out. This document is the design; the schematic and the PCB are in `kicad/codec2/` (§9). Nothing here has been built. Part numbers are JLCPCB's (LCSC) as listed on 2026-11-29 and checked again on 2026-12-02, all in stock.
 
@@ -141,7 +141,7 @@ RX− ── Rn02 ──┴── Cn02 1µ ──┬── Rn05 220Ω ──┴�
 
 - **Rn01, Rn02**: 0Ω in two-pair mode, where the strip's Rx08/Rx09 are the series resistors; 1kΩ 0.1% in one-pair mode, where they are these.
 - **Rn03**, across the pair, is not fitted: an attenuator to try if a channel's own transmit clips its ADC (§4).
-- **Cn01, Cn02** couple the floating pair to inputs the codec biases itself. The datasheet: "The operating common level of the analog input pins ... is the VCOM voltage", fed through 25kΩ inside the chip. 1µF into 25kΩ is a 6.4Hz corner. The coupling is not optional: the transmit side holds the secondary near 2.5V, and the inputs sit at 1.65V.
+- **Cn01, Cn02** couple the pair to inputs the codec biases itself. The datasheet: "The operating common level of the analog input pins ... is the VCOM voltage", fed through 25kΩ inside the chip. 1µF into 25kΩ is a 6.4Hz corner. The secondary floats, Cn08/Cn09 blocking the driver's 2.5V, so in normal use the inputs would bias themselves through the winding without them. They are protection: DC put on the pair by mistake, a passive PoE injector (`audio_board.md` §5.2), a line transformer's insulation failing, a grounded instrument, reaches neither the clamps nor VCOM, which the datasheet says must not be loaded.
 - **Dn01, Dn02**: a BAT54S on each pin node, from the node to AVDD and to ground. The analog inputs' absolute maximum is AVDD + 0.3V and −0.3V, at under 10mA. Schottky clamps conduct before the chip's own protection diodes do. In the ring overlap, about ±4.5V peak on the secondary (`station_circuit.md` §7.1), they pass about 1mA through the 2kΩ in series; that is harmless.
 - **Rn04, Rn05**, 220Ω, keep clamp current out of the chip's own protection diodes. **Cn03**, 1nF C0G across the pins, is the RF filter: about 65kHz with the source resistance, so 0.1dB at 9kHz.
 - **Gain** is the codec's input amplifier, −6 to +27dB in 3dB steps, set per channel by register. Channel 1, the tap, arrives about 15dB below its line (`station_circuit.md` §7.9.3) and wants gain. Channel 2 will run near 0dB.
@@ -333,6 +333,10 @@ The codec's symbol, `AK4619VN`, is in `kicad/lib/switchboard.kicad_sym`, its pin
 `codec2.kicad_pcb` is Mark's layout, 2026-12-02. DRC is clean and the board matches the schematic. Its J1 is the footprint as it was, rows swapped (§2.1); for another run, update J1 from the library and re-route its twelve pads, or put J1 on the bottom, as the rework does. The JLCPCB files are plot output, not tracked: Gerbers and separate PTH and NPTH drill files from `kicad-cli pcb export gerbers` and `export drill`, the placement file from `export pos`, and the BOM from `kicad-cli sch export bom`, with the parts that carry no LCSC number or are marked DNP left out. Those are J1–J5 and R107/R207, fitted by hand, and R103/R203 and R113/R213, not fitted.
 
 # 10. Revision History
+
+## 10.12 Rev 12
+
+— Cn01/Cn02's reason corrected, Mark's question, 2026-12-28 (§3.3): the secondary floats, so they protect against DC put on the pair; they do not bias against the transmit side's 2.5V, which Cn08/Cn09 already block.
 
 ## 10.11 Rev 11
 

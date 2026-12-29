@@ -2,7 +2,7 @@
 
 **Version 2: The Audio Board**
 
-*Rev 15. The changes in each revision are in §9.*
+*Rev 17. The changes in each revision are in §9.*
 
 The design document for the second version of the game's audio hardware: an audio board of our own in place of the Ferrofish A32, driven by an FPGA that is itself the USB audio interface, so the RME Digiface goes too. It began in a design discussion on 2026-11-29 in a session that did not have the project's documents; Rev 2 checked it against them, Rev 3 moves the codecs off the line boards and works out the cabling and the analog front end, Rev 4 puts in the codec's datasheet figures, Rev 5 makes USB on the audio board the plan, with the Digiface stage set aside, Rev 6 prototypes on Tiliqua's expansion ports, Rev 7 records a trial build showing 32 channels of USB audio fit the ECP5-25K, Rev 8 gives every channel the tap's output gain, Rev 9 adds a ninth codec for the loudspeaker, and Rev 10 records the plan for the board's layout. Nothing here has been built or tested. Items marked UNVERIFIED are from recollection, not from a datasheet or a measurement, and need checking before any schematic work. The AK4619VN figures are from its datasheet, AKM 200900082-E-00 of 2021/06, read from a third-party copy (§References); check them against AKM's own before the schematic.
 
@@ -58,7 +58,23 @@ One audio board, a homemade A32: nine 4-channel codecs, eight for the circuits a
 
 Mark's choice, 2026-12-26. The line boards stay as built, with their DB25s and the 1kΩ resistors Rx08–Rx11 on every strip, and the audio board's channels are balanced line inputs and outputs, as the A32's are. Codec2 was measured this way, on the strips as they are (`codec_board.md` §7 step 8). Each channel takes two pairs: receive from J104, transmit into J105, on both kinds of line board (`trunk_circuit.md` §8.2 has the same arrangement).
 
-**The DB25 looms go.** They are bulky. In their place a small adapter board plugs into each DB25 and carries two RJ45s, four pairs each: strips 1–4 on one, 5–8 on the other. Eight DB25s, eight adapters, sixteen Cat5 cables. One adapter design serves J104 and J105 on station and trunk boards alike, if their pinouts match the TASCAM 8-channel order; check that against both boards before ordering.
+**The DB25 looms go.** They are bulky. In their place a small adapter board plugs into each DB25 and carries two RJ45s, four pairs each: strips 1–4 on one, 5–8 on the other. Eight DB25s, eight adapters, sixteen Cat5 cables. One adapter design serves J104 and J105 on station and trunk boards alike: all four boards have the TASCAM pinout on both (`station_circuit.md` §7.6, `trunk_circuit.md` §8.4). The adapter is `kicad/dbrjadapter`, Mark's design. Its DB25 is a right-angle male plug (`switchboard:db25_male`), as the line boards' are female.
+
+**The pinout,** Mark's choice, 2026-12-28. The pairs are the T568B pairs in order, with hot on the striped wire of each, as tip is on the line jacks (`station_circuit.md` §7.7). Channel n is strip n on that board. The audio board's jacks use the same pins for the same signals, so polarity is as it was through the A32: reversing a pair would not hurt the pilot detector or the echo canceller, but every channel should match.
+
+| RJ45 pin | Colour | Signal | DB25 pin, strips 1–4 jack | DB25 pin, strips 5–8 jack |
+| --- | --- | --- | --- | --- |
+| 1 | white/orange | channel 1 or 5 + | 24 | 18 |
+| 2 | orange | channel 1 or 5 − | 12 | 6 |
+| 3 | white/green | channel 2 or 6 + | 10 | 4 |
+| 6 | green | channel 2 or 6 − | 23 | 17 |
+| 5 | white/blue | channel 3 or 7 + | 21 | 15 |
+| 4 | blue | channel 3 or 7 − | 9 | 3 |
+| 7 | white/brown | channel 4 or 8 + | 7 | 1 |
+| 8 | brown | channel 4 or 8 − | 20 | 14 |
+| shield | | | 2, 5, 8, 11, 16, 19, 22, 25 | the same |
+
+DB25 pin 13 is not connected. The eight DB25 ground pins and both jacks' shields are one node on the adapter, connected to nothing else; the line boards leave their DB25 grounds floating, so a shielded cable is grounded at the audio board alone.
 
 **On the audio board**, two stacked 2×4 RJ45 blocks take the sixteen cables. Each codec's four channels have one receive cable and one transmit cable, a jack above the other (§5.4.2).
 
@@ -74,7 +90,7 @@ The cost is twice the pairs, sixteen cables where one pair needed eight, and two
 **Things to watch:**
 
 - **Each cable carries one direction.** An adapter on J104 gives receive-only cables and one on J105 transmit-only cables, so a channel's full-level transmit never shares a cable with any channel's receive.
-- **The four pairs are the four twisted pairs,** pins 1–2, 3–6, 4–5 and 7–8 (T568), not adjacent pins.
+- **The four pairs are the four twisted pairs,** pins 1–2, 3–6, 5–4 and 7–8 (T568B), not adjacent pins: the table above.
 - **Jacks without magnetics.** Many stacked RJ45s have Ethernet transformers and LEDs built in. Use plain ones.
 - **PoE.** There is a PoE switch in the rack for the ESP32. An audio cable plugged into it by mistake should get nothing from a standard 802.3af/at port, since a transformer winding fails the 25kΩ detection signature. A passive PoE injector would put 24–48V straight onto the secondaries. Use a distinct cable colour and label both ends.
 - **Crosstalk.** Twisted pairs at voice and pilot frequencies are very good, better than a DB25 loom. Measure it with `pilot_loopback_test`'s crosstalk matrix before trusting it.
@@ -163,11 +179,11 @@ Mark's plan, 2026-12-03, worked out in discussion after codec2's layout (`codec_
 
 **Other details:**
 
-- **At the jack, use the T568B pair order** (1-2, 3-6, 4-5, 7-8), so standard patch cables work. Pair 4-5 sits inside 3-6, so one crossing at each jack is unavoidable: make it a short hop on another layer, with its ground via. The codec's corner fan-out is the other unavoidable crossing.
+- **At the jack, use the T568B pair order** (1-2, 3-6, 5-4, 7-8), so standard patch cables work, with the pins of §5.2's table. Pair 4-5 sits inside 3-6, so one crossing at each jack is unavoidable: make it a short hop on another layer, with its ground via. The codec's corner fan-out is the other unavoidable crossing.
 - **MCLK, 12.288MHz,** runs the length of the codec column to nine loads.
   - Route it on an inner layer between grounds.
   - Fit a series resistor at the FPGA, as R12 on codec2.
-  - Or drive it from several FPGA pins, one per group of codecs: there are 13 spare (§5.5).
+  - Or drive it from several FPGA pins, one per group of codecs: 11 are spare after the indicators (§5.5).
 - **The supply.** A driver at full scale into a line pulls a few mA from 5V. Give each channel its own decoupling, and a short path to a wide supply trace or pour.
 - **USB, Mark's request, 2026-12-23.** USB 2.0 high speed, 480Mbit/s, not USB 3. The PHY and the FPGA's ULPI bus to it are on the Soldiercrab, so the only fast traces on this board are D+ and D− from the M.2 edge to the USB-C receptacle.
   - **A 90Ω differential pair,** to JLC's impedance calculator for the stackup, over unbroken ground.
@@ -192,6 +208,11 @@ Mark's plan, 2026-12-03, worked out in discussion after codec2's layout (`codec_
 - **Ground.** USB ground reaches the audio board. The line side is still isolated by the transformers.
 - **Not from scratch.** USB audio in an FPGA has been done in the open: adat-usb2-audio-interface, a 32-channel UAC2 interface on a Cyclone IV that enumerates on Linux, and Tiliqua, an ECP5 with an AK4619 and a high-speed USB PHY, whose `usb_audio` gateware borrows from it. Both are in Amaranth, on the LUNA USB core (§References).
 - **The FPGA as a module.** Soldiercrab, Tiliqua's FPGA module, is sold on its own: the ECP5-25K, the ULPI PHY, 32MB of RAM and 16MB of flash, in an M.2 socket, needing only 3.3V and JTAG. On the audio board it would leave the hardest parts to solder, the FPGA and the PHY, already assembled and tested, and the prototype's gateware would carry over unchanged. A trial build says the 25K part is big enough (§5.5.1). Its M.2 edge carries 47 user I/O at 3.3V, JTAG apart (Soldiercrab R3's map in Tiliqua's `platform.py`); nine codecs over SPI need 34: SDIN, SDOUT and a chip select each, MCLK, BICK, LRCK, the SPI clock and two data lines, and PDN.
+- **Indicators,** Mark's choice, 2026-12-28. Steady LEDs only, which draw a constant current and stay out of the audio; no LEDs in the RJ45 blocks.
+  - **USB,** one LED on its own FPGA pin, near the USB connector: off with no host or before the host configures the board; steady while audio streams both ways; a slow blink when connected with nothing playing, `sbaudio` stopped. Not per packet: at 8,000 packets a second that is always on.
+  - **One per codec,** nine, each at the end of its codec's row of jacks, so a failed codec shows beside the channels it serves: lit when the codec failed its configuration or read-back. They hang on the codecs' SPI bus through two 74HC595 shift registers in a chain, one chip-select pin for all nine; the bus is quiet except when a codec is configured or an LED changes.
+  - **Pins:** two, leaving 11 of the 13 spare, enough to split the clocks (§5.4.2).
+  - **The host** also gets each codec's status over USB, for the logs and for checks from afar. The prototype carries it as a status word on channel 35, which on this board is the loudspeaker codec's, so it needs another home: open question 9.
 - **Firmware updates through the Tiliqua,** Mark's choice, 2026-12-23. The audio board has no JTAG header and no programmer of its own. To update it, the Soldiercrab moves to the Tiliqua, the bitstream is written over the Tiliqua's dbg port to flash address 0, where the ECP5 loads it at power-up, and the module moves back. Two consequences:
   - **One module is enough.** The Tiliqua serves only as the programmer; its bootloader is not needed and is overwritten. A second Soldiercrab is needed only to use the Tiliqua as itself again, and would serve as a spare for the installed board.
   - **The pin map.** In the Tiliqua, the audio board's bitstream runs from power-up until it is overwritten, a few seconds. A pin the audio board drives must not be one the Tiliqua also drives: its codec's SDOUT, the encoder, the touch sensor, and the like. Put the audio board's outputs only on pins that are inputs or unconnected on the Tiliqua, the ex0 and ex1 PMOD pins first, checked against Soldiercrab R3's map in Tiliqua's `platform.py`.
@@ -293,6 +314,7 @@ On cost alone, no: the A32 and the Digiface are owned, and the game is not for s
 6. The FPGA part and package, including whether it can be hand-assembled.
 7. The loudspeaker output: settled at Rev 9, a ninth codec (§5.5).
 8. **Tiliqua's USB2 with codec2 on ex0,** found 2026-12-24. With codec2 cabled to ex0 while Tiliqua loads a bitstream, stock or ours, USB2 never connects: the host sees no attempt at all. With the ribbon at ex0 but not at codec2's J1, or codec2 plugged in after the bitstream is running, USB2 works. The same with codec2's 5V on or off, and with its bench supply disconnected. No ex0 pin is shared on Tiliqua or is an ECP5 configuration pin. Cause unknown; to be found with a scope on Tiliqua's 3.3V and the ex0 lines while the FPGA configures. It matters here: the audio board's codecs are always present when its FPGA configures. Found 2026-12-25: codec2's J1 has its rows swapped (`codec_board.md` §2.1), so all of this was with FPGA pins wired to the wrong codec pins. With the header moved, the same day, USB2 connects with codec2 on ex0 from power-up and the codec configures: closed, the swap was the cause.
+9. **Codec status to the host** (§5.5, indicators). The prototype puts it on channel 35, a codec channel here. Candidates: a USB control request the host polls, or a 37th IN channel if the packet allows it at 24-bit samples (§5.5).
 
 # 8. Rough Cost (Prices Seen 2026-11-29)
 
@@ -318,6 +340,14 @@ On cost alone, no: the A32 and the Digiface are owned, and the game is not for s
 - Coolaudio V1402 datasheet (ADAT decoder, fallback): https://www.coolaudio.com/docs/COOLAUDIO_V1402_DATASHEET.pdf
 
 # 9. Revision History
+
+## 9.17 Changes in Rev 17
+
+— The adapter's pinout, Mark's choice, 2026-12-28 (§5.2): the T568B pairs in order, hot on the striped wire, as tip is on the line jacks; the audio board's jacks the same. Both line boards confirmed TASCAM on J104 and J105. The adapter is `kicad/dbrjadapter`, with a male DB25 (`switchboard:db25_male`, new).
+
+## 9.16 Changes in Rev 16
+
+— Indicators, Mark's choice, 2026-12-28 (§5.5): a USB LED on its own pin, and one LED per codec at its row, driven through two 74HC595s on the SPI bus, one pin for all nine; no LEDs in the RJ45 blocks. 11 pins stay spare, enough to split the clocks (§5.4.2). Codec status to the host needs a home other than channel 35: open question 9.
 
 ## 9.15 Changes in Rev 15
 
