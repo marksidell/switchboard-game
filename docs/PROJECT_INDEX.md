@@ -40,6 +40,7 @@ The KiCad drawing guides for all three boards are in `archive/`, as records of h
 | `real_phone.md` | **5** | How the decision for a real telephone on the board was reached, adopted 2026-10-23. |
 | `grandstream_trunk.md` | **7** | Bench notes on a Grandstream HT80x V2 ATA on a trunk jack. The design is `trunk_circuit.md` §4.5. |
 | `audio_board.md` | **18** | Design of the v2 audio board: nine codecs and an FPGA, itself the USB interface, in place of the A32 and the Digiface; two pairs per channel, on Cat5. Nothing built. |
+| `rj45_wiring.md` | — | One-page RJ45 pin table for the DB25 adapter and the line boards' jacks, to print. |
 | `lenny-spec.txt` | — | Mark's spec for Lenny mode, as he wrote it. The design is `game_control.md` §8. |
 
 ## Task briefs
