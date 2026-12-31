@@ -1,11 +1,11 @@
-"""Driver for a bare AK4619VN on a Tiliqua PMOD port: the two-channel codec
-board of docs/codec_board.md.
+"""Control for a bare AK4619VN on a Tiliqua PMOD port: the two-channel codec
+board of docs/codec_board.md. Its PDN and I2C only; the audio is tdm.py's,
+which clocks every codec from one engine, as the audio board will.
 
 Tiliqua's own EurorackPmod expects eurorack-pmod's other chips (EEPROM, LED
 driver, jack detect, touch) and ties the codec's PDN to the mute. On this board
 PDN goes straight to pin 9, so a mute would reset the codec and lose its
-registers. This driver uses Tiliqua's I2S TDM core and calibrator unchanged
-and does its own I2C:
+registers. This driver does its own I2C:
 
   1. PDN low for ~17 ms, then high.
   2. ~140 ms for the input coupling capacitors to charge (datasheet 9.6)
@@ -24,14 +24,12 @@ configuration write), readback_done, readback_ok, and nacks (a saturating
 count of failed transactions).
 """
 from amaranth import *
-from amaranth.lib import data, stream, wiring
+from amaranth.lib import wiring
 from amaranth.lib.memory import Memory
 from amaranth.lib.wiring import In, Out
+from vendor.i2c import I2CPinSignature
 
-from tiliqua.dsp import ASQ
 from tiliqua.periph import i2c
-from tiliqua.periph.eurorack_pmod import (EurorackPmodPinSignature, I2SCalibrator,
-                                          I2STDM)
 
 
 class BareAK4619(wiring.Component):
@@ -41,6 +39,7 @@ class BareAK4619(wiring.Component):
     # Registers 0x00-0x14 at 48 kHz. eurorack-pmod's AK4619VN_CFG_48KHZ except:
     #   0x04, 0x05  input gain -6 dB on all four ADCs (codec_board.md 7, step 7)
     #   0x0B        all inputs differential (eurorack-pmod: single-ended)
+    #   0x0D        ADC high-pass filters on (eurorack-pmod: off, it needs DC)
     # Channel 1 is IN1P/N -> ADC1 Lch, TDM slot 0; channel 2 is IN2P/N -> ADC1
     # Rch, slot 1. AOUT1L/R are DAC1 L/R, fed from SDIN1 slots 0 and 1.
     CFG = [
@@ -57,7 +56,7 @@ class BareAK4619(wiring.Component):
         0x22,  # 0x0A ADC digital filter
         0x00,  # 0x0B ADC inputs: all differential
         0x00,  # 0x0C reserved
-        0x06,  # 0x0D ADC mute off, HPF
+        0x00,  # 0x0D ADC mute off, DC-cancelling HPF on (0.9 Hz), both ADCs
         0x18,  # 0x0E DAC1 Lch digital volume 0 dB
         0x18,  # 0x0F DAC1 Rch
         0x18,  # 0x10 DAC2 Lch
@@ -73,9 +72,8 @@ class BareAK4619(wiring.Component):
     PDN_WAIT_CYC = 2**23  # ~140 ms
     RETRY_CYC    = 2**26  # ~1.1 s between attempts while the codec does not answer
 
-    pins:  Out(EurorackPmodPinSignature())
-    i_cal:  In(stream.Signature(data.ArrayLayout(ASQ, 4)))
-    o_cal: Out(stream.Signature(data.ArrayLayout(ASQ, 4)))
+    i2c:   Out(I2CPinSignature())
+    pdn_d: Out(1)
     codec_mute: In(1, init=1)
 
     cfg_ack:       Out(1)
@@ -90,46 +88,14 @@ class BareAK4619(wiring.Component):
     def elaborate(self, platform):
         m = Module()
 
-        # Audio: Tiliqua's I2S TDM core and calibrator, calibration set to
-        # identity (raw codec counts) once at start-up.
-        m.submodules.i2stdm = i2stdm = I2STDM(audio_192=False)
-        m.submodules.calibrator = cal = I2SCalibrator()
-        wiring.connect(m, i2stdm.i2s, wiring.flipped(self.pins.i2s))
-        m.d.comb += [
-            cal.channel.eq(i2stdm.channel),
-            cal.strobe.eq(i2stdm.strobe),
-            cal.i_uncal.eq(i2stdm.o),
-            i2stdm.i.eq(cal.o_uncal),
-        ]
-        wiring.connect(m, cal.o_cal, wiring.flipped(self.o_cal))
-        wiring.connect(m, wiring.flipped(self.i_cal), cal.i_cal)
-
-        # The calibrator strobes `ready` on a rising edge of `valid` only, so
-        # drop `valid` for a while between the eight writes.
-        cal_ch  = Signal(4)
-        cal_gap = Signal(8)
-        m.d.comb += [
-            cal.cal_mem_write.payload.a.eq(1 << ASQ.f_bits),  # 1.0
-            cal.cal_mem_write.payload.b.eq(0),
-            cal.cal_mem_write.payload.channel.eq(cal_ch[:3]),
-            cal.cal_mem_write.valid.eq(~cal_ch[3] & (cal_gap == 0)),
-        ]
-        with m.If(cal_gap != 0):
-            m.d.sync += cal_gap.eq(cal_gap - 1)
-        with m.If(cal.cal_mem_write.valid & cal.cal_mem_write.ready):
-            m.d.sync += [cal_ch.eq(cal_ch + 1), cal_gap.eq(0xFF)]
-
         # Control: I2C and PDN.
         m.submodules.i2c = streamer = i2c.I2CStreamer(period_cyc=256)  # ~230 kHz
         ctl = streamer.control
-        wiring.connect(m, streamer.pins, wiring.flipped(self.pins.i2c))
-        m.d.comb += [
-            ctl.address.eq(self.ADDR),
-            self.pins.pdn_clk.eq(0),
-        ]
+        wiring.connect(m, streamer.pins, wiring.flipped(self.i2c))
+        m.d.comb += ctl.address.eq(self.ADDR)
 
         pdn = Signal()
-        m.d.comb += self.pins.pdn_d.eq(pdn)
+        m.d.comb += self.pdn_d.eq(pdn)
 
         n = len(self.CFG)
         m.submodules.rom = rom = Memory(shape=unsigned(8), depth=n, init=self.CFG)

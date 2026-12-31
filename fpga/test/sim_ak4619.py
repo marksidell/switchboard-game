@@ -1,5 +1,5 @@
 """Simulate BareAK4619's start-up: PDN timing, the I2C transactions it queues,
-the calibration writes, and the run-state writes when the mute changes.
+and the run-state writes when the mute changes.
 No I2C target is modelled: SDA reads 0, so every byte is ACKed and reads
 return 0 (so read-back must report a mismatch).
 SIM_ABSENT=N holds SDA high (no board, every byte NACKed) for the first N
@@ -30,12 +30,12 @@ async def bench(ctx):
     ctl = dut  # signals via ctx
     t = 0; pdn_rise = None; muted_off = False
     ctx.set(dut.codec_mute, 1)
-    ctx.set(dut.pins.i2c.sda.i, 1 if ABSENT else 0)
+    ctx.set(dut.i2c.sda.i, 1 if ABSENT else 0)
     while t < 600000:
         await ctx.tick()
         t += 1
-        if t == ABSENT: ctx.set(dut.pins.i2c.sda.i, 0)
-        if pdn_rise is None and ctx.get(dut.pins.pdn_d): pdn_rise = t
+        if t == ABSENT: ctx.set(dut.i2c.sda.i, 0)
+        if pdn_rise is None and ctx.get(dut.pdn_d): pdn_rise = t
         s = dut._sim_ctl
         if ctx.get(s.i.valid) and ctx.get(s.i.ready):
             log.append((t, ctx.get(s.i.payload.rw), ctx.get(s.i.payload.data), ctx.get(s.i.payload.last)))

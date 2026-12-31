@@ -2,7 +2,7 @@
 
 **Two-Channel Codec Prototype Board**
 
-*Rev 12. The changes in each revision are in §10.*
+*Rev 13. The changes in each revision are in §10.*
 
 A small board with one AK4619VN codec and two line channels, each with a receive path and a transmit path. It plugs into Tiliqua's ex0 expansion port and connects to two strips of a station board: the operator tap and an ordinary station. It is the prototype of `audio_board.md` §5.7, built to test the audio board's analog front end (§5.3 there) on real strips before the 32-channel board is laid out. This document is the design; the schematic and the PCB are in `kicad/codec2/` (§9). Nothing here has been built. Part numbers are JLCPCB's (LCSC) as listed on 2026-11-29 and checked again on 2026-12-02, all in stock.
 
@@ -178,17 +178,17 @@ Terminal pin 5, G, goes to board ground through Rn13, a 0Ω position left unfitt
 
 # 4. Levels
 
-At the codec's full scale, with the drivers' gain of 5.0 (Rn07 15kΩ). Measured on codec2, 2026-12-26, with AVDD at 3.3V: the DAC's full scale is 0.5V RMS at each pin, and the ADC's is 1.65V RMS across the pair, +6.6dBu, at −6dB input gain.
+At the codec's full scale, with the drivers' gain of 5.0 (Rn07 15kΩ). Measured on codec2, 2026-12-26, with AVDD at 3.3V: the DAC's full scale is 0.5V RMS at each pin, and the ADC's is 2.06V RMS across the pair, +8.5dBu, at −6dB input gain, corrected 2026-12-31 for the old gateware's 1.92dB (§7 step 7).
 
 | | Channel 1, the tap | Channel 2, a station |
 |---|---|---|
 | Wanted on the line | the operator tone, +1.6dBu at the driver, as at the A32 today | speech and pilot |
 | Full scale at the driver | +10.2dBu | +10.2dBu |
 | Headroom over the tone | 8.6dB | — |
-| Own transmit at its ADC, at driver full scale | about +8.4dBu: the secondary is lightly loaded, about 17kΩ | about −1.6dBu: the line's 600Ω loads the secondary |
-| ADC full scale | +6.6dBu at −6dB input gain; +0.6dBu at 0dB | the same |
+| Own transmit at its ADC, at driver full scale | about +8.8dBu: the secondary is lightly loaded, about 17kΩ | about −1.6dBu: the line's 600Ω loads the secondary |
+| ADC full scale | +8.5dBu at −6dB input gain; +2.5dBu at 0dB | the same |
 
-So channel 1 would clip its own ADC if its DAC ran above about −3.6dBFS. It does not: the tap's output carries only the operator tone, 8.6dB under full scale, and the tone comes back 5dB under the ADC's. A fault or a full-scale glitch on the tap would clip its ADC and conduct its clamps, harmlessly through the 220Ω; Rn03 is there to try if that matters. The datasheet's "±2.83Vpp" for the ADC is across the pair, near enough, and its 2.83Vpp for the DAC is not per pin: both measured, 2026-12-26 (§7 step 7). With Rn07 at 5.1kΩ, as first fitted, full scale at the driver was +5.8dBu, 4.2dB over the tone.
+So channel 1 would clip its own ADC only with its DAC within about 0.3dB of full scale. It does not come near: the tap's output carries only the operator tone, 8.6dB under full scale, and the tone comes back 8.4dB under the ADC's. A fault or a full-scale glitch on the tap would clip its ADC and conduct its clamps, harmlessly through the 220Ω; Rn03 is there to try if that matters. The datasheet's "±2.83Vpp" for the ADC is across the pair, near enough, and its 2.83Vpp for the DAC is not per pin: both measured, 2026-12-26 (§7 step 7). With Rn07 at 5.1kΩ, as first fitted, full scale at the driver was +5.8dBu, 4.2dB over the tone.
 
 # 5. Layout
 
@@ -295,8 +295,9 @@ In order. Each step needs the one before it. Write down what each step finds, th
 5. **Loopback through the FPGA.** Each input to its own output, no USB, checked with a signal generator and the AD3.
 6. **USB.** The board's channels on portland as part of Tiliqua's USB sound card. The bench tools run against it by device name.
 7. **Channel to channel, no station board.** In two-pair mode, wire J3's TX+ and TX− (pins 3, 4) to J4's RX+ and RX− (pins 1, 2), and J4's TX to J3's RX, plus to plus, in short twisted pairs.
-   - **Level.** Driver full scale is +10.2dBu and the ADC's +6.6dBu at its lowest input gain, so set the input gain to −6dB and play at −10dBFS or lower. Above about −4dBFS the receiving ADC clips and its clamps conduct. That does no harm through the 220Ω, but it spoils the reading.
-   - **Gain end to end.** −10dBFS out comes back at −6.6dBFS, measured 2026-12-26 on portland, both directions within 0.2dB; harmonics −103dBFS and below, and −86 to −90dB of the tone back in the sending channel. With Rn07 at 5.1kΩ it came back at −11dBFS, 4.5dB under the −6.4dBFS expected then: at −10dBFS the DAC put 158mV RMS on U3 pin 3, not 316mV, and 473mV across TX±, measured with the AD3. That settled `audio_board.md` §7 question 2.
+   - **Level.** Driver full scale is +10.2dBu and the ADC's +8.5dBu at its lowest input gain, so set the input gain to −6dB and play at −10dBFS or lower. Above about −1.5dBFS the receiving ADC clips and its clamps conduct. That does no harm through the 220Ω, but it spoils the reading.
+   - **Receive readings of 2026-12-26 are 1.92dB high,** here and in step 8, but where a corrected figure is given: Tiliqua's default ADC calibration, ×−1.248 and −0.03, was still in the gateware's path, and was thought to be set to 1. Found 2026-12-31, when gateware without the calibrator read the same two pilots 1.93 and 1.97dB lower; the old DC reading, −0.0028, is today's −0.0218 through the same constants. Ratios and voltages measured on the AD3 stand.
+   - **Gain end to end.** −10dBFS out comes back at −8.5dBFS (read as −6.6), measured 2026-12-26 on portland, both directions within 0.2dB; harmonics −103dBFS and below, and −86 to −90dB of the tone back in the sending channel. With Rn07 at 5.1kΩ it was read as −11dBFS, 4.5dB under the −6.4dBFS expected then: at −10dBFS the DAC put 158mV RMS on U3 pin 3, not 316mV, and 473mV across TX±, measured with the AD3. That settled `audio_board.md` §7 question 2.
    - **Noise floor and THD** of a whole path, with `pilot_loopback_test`.
    - **Crosstalk.** Drive channel 1 only. Channel 2's receive carries the signal. Channel 1's own receive has no hybrid, so what it hears is the board's own transmit-to-receive crosstalk. Then the same with channel 2 driven. This is the floor the audio board's layout is designed against (`audio_board.md` §5.4.2).
    - Nothing here loads the driver: the far input is high-impedance. Drive into a line is step 8's.
@@ -310,9 +311,10 @@ In order. Each step needs the one before it. Write down what each step finds, th
      - Station 22's own transmit comes back 11dB under the tap's, its line loading the secondary; 3rd harmonic −78dBc.
      - Tap to station 22, 90–108dB; idle −98dBFS RMS on station 22, −96dBFS on the tap less trunk 3's pilot.
      - Station 22 rung through trunk 2, on-hook: nothing on either ADC above −78dBFS. Off-hook and on-hook: a −80dBFS blip. The ring overlap, ring into an off-hook station, needs the switchboard: the controller will not ring a seized trunk.
-     - Station 22 to trunk 2 on the A32, off-hook, 1kHz at −20dBFS: −44.9dBFS at the A32; trunk 2 to station 22, −32.7dBFS at codec2, harmonics −105dBFS. The A32's own stations 1–3 to trunks 5–7 measured the same way, both directions −41.8 to −41.9dBFS within 0.1dB. So codec2 sends 3dB less and hears 9dB more than the A32 at the same dBFS: trims, in `sbaudio`.
+     - Station 22 to trunk 2 on the A32, off-hook, 1kHz at −20dBFS: −44.9dBFS at the A32; trunk 2 to station 22, −32.7dBFS at codec2, harmonics −105dBFS. The A32's own stations 1–3 to trunks 5–7 measured the same way, both directions −41.8 to −41.9dBFS within 0.1dB. So codec2 sends 3dB less and, corrected, hears 7.2dB more than the A32 at the same dBFS: trims, in `sbaudio`.
      - At 24-bit samples (the gateware had been 16), station 22's idle is −103 to −104dBFS RMS, against −98; a −100dBFS tone on the tap returns at −98.8dBFS.
      - `pilot_loopback_test`, slots 1–2 on J3 and J4: station 22's pilot −23.2dBFS, noise −102.0dBFS, THD −92dBc; the tap's pilot −9.8dBFS, THD −71dBc, its noise −64.6dBFS being trunk 3's pilot; crosstalk 74–84dB. The first run read noise −42 and −53dBFS: the gateware slipped a frame on the ADC side about 90 times a second, fixed with a FIFO (`fpga/README.md`).
+     - The same test, 2026-12-31, on the gateware built as the audio board's will be, one TDM engine for every codec, no calibrator, high-pass filters on: station 22's pilot −25.1dBFS, noise −103.7dBFS, 78.6dB, THD −91dBc; the tap's pilot −11.7dBFS, THD −71dBc; idle on station 22 −105.5dBFS RMS; DC under 10⁻⁶ of full scale, from −0.022 with the filters off.
      - USB36C2's idle loopback, codec inputs to its outputs, oscillated on the strips, each channel hearing its own transmit: the gateware now plays silence when USB is idle (`fpga/README.md`).
 
 9. **One pair, not done.** The audio board keeps two pairs per channel (`audio_board.md` §5.2, Rev 13), so one-pair mode, Rn01/Rn02 and Rn11/Rn12 at 1kΩ with the strips reworked, is not tested. The board can still be restuffed for it.
@@ -320,7 +322,7 @@ In order. Each step needs the one before it. Write down what each step finds, th
 # 8. Gateware and Software
 
 - **The driver.** Tiliqua's `EurorackPmod` also drives eurorack-pmod's EEPROM, LED controller, jack-detect expander and touch sensor, at 0x52, 0x05, 0x18 and 0x37, none of which this board has. A variant for a bare AK4619 is needed, or a check that the driver carries on past absent chips.
-- **The codec's registers.** Its configuration is a register list in the gateware (`AK4619VN_CFG_48KHZ`): ADC inputs differential, the input gain per channel, and the DAC soft mute. eurorack-pmod's values are a starting point, not ours.
+- **The codec's registers.** Its configuration is a register list in the gateware (`AK4619VN_CFG_48KHZ`): ADC inputs differential, the input gain per channel, the DAC soft mute, and the ADCs' high-pass filters on (register 0x0D, 0x00), 0.9Hz, which take out the codec's own DC, −0.022 of full scale on codec2. eurorack-pmod turns them off, as it carries control voltages. eurorack-pmod's values are a starting point, not ours.
 - **USB.** Tiliqua's `xbeam-ex` build already exposes 12 in and 12 out over USB with expansion boards on ex0 and ex1; that, or the 32-channel `usb_audio` of `audio_board.md` §5.5.1, carries this board's channels to portland.
 - **The PC side.** The board's channels arrive on Tiliqua's sound card, not the Digiface, on another clock. The bench tools take a device name and can run against it; `sbaudio` would need a second instance on Tiliqua's card alone. The game itself stays on the A32 until the audio board.
 
@@ -333,6 +335,10 @@ The codec's symbol, `AK4619VN`, is in `kicad/lib/switchboard.kicad_sym`, its pin
 `codec2.kicad_pcb` is Mark's layout, 2026-12-02. DRC is clean and the board matches the schematic. Its J1 is the footprint as it was, rows swapped (§2.1); for another run, update J1 from the library and re-route its twelve pads, or put J1 on the bottom, as the rework does. The JLCPCB files are plot output, not tracked: Gerbers and separate PTH and NPTH drill files from `kicad-cli pcb export gerbers` and `export drill`, the placement file from `export pos`, and the BOM from `kicad-cli sch export bom`, with the parts that carry no LCSC number or are marked DNP left out. Those are J1–J5 and R107/R207, fitted by hand, and R103/R203 and R113/R213, not fitted.
 
 # 10. Revision History
+
+## 10.13 Rev 13
+
+— The ADC's full scale corrected, 2026-12-31 (§4, §7 steps 7–8): +8.5dBu at −6dB input gain, not +6.6dBu. The gateware of 2026-12-26 still had Tiliqua's default ADC calibration in its path, so its receive readings are 1.92dB high. The tap's ADC clips only at its DAC's full scale; codec2 hears 7.2dB more than the A32, not 9. The DAC's full scale and Rn07 stand. The codec's DC-cancelling high-pass filters are on (§8).
 
 ## 10.12 Rev 12
 

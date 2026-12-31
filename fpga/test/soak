@@ -1,9 +1,10 @@
 #!/bin/sh
-# 10-minute 36-channel soak against the Tiliqua. Channels 0-3 need out0-3
-# patched to in0-3. Usage: fpga/test/soak [seconds]
-#   USB36DBG (default): 4-29 loop back, 30-35 fault counters.
-#   USB36C2: SOAK_CHANNELS=6:35 fpga/test/soak - 4-5 the codec board (sines
-#   at -20 dBFS out, not checked), 6-34 loop back, 35 status word.
+# 10-minute 36-channel soak against the Tiliqua. Usage: fpga/test/soak [seconds]
+#   USB36DBG (default): 0-3 Tiliqua's codec, out0-3 patched to in0-3;
+#   4-29 loop back, 30-35 fault counters.
+#   USB36C2: SOAK_CHANNELS=12:34 fpga/test/soak - 0-3 loop back (sines,
+#   checked), 4-11 the codec boards (sines at -20 dBFS out, not checked),
+#   12-33 loop back, 34-35 status words.
 set -e
 T=${1:-600}
 here=$(dirname "$0")

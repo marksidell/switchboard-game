@@ -2,7 +2,7 @@
 
 **Version 2: The Audio Board**
 
-*Rev 17. The changes in each revision are in §9.*
+*Rev 18. The changes in each revision are in §9.*
 
 The design document for the second version of the game's audio hardware: an audio board of our own in place of the Ferrofish A32, driven by an FPGA that is itself the USB audio interface, so the RME Digiface goes too. It began in a design discussion on 2026-11-29 in a session that did not have the project's documents; Rev 2 checked it against them, Rev 3 moves the codecs off the line boards and works out the cabling and the analog front end, Rev 4 puts in the codec's datasheet figures, Rev 5 makes USB on the audio board the plan, with the Digiface stage set aside, Rev 6 prototypes on Tiliqua's expansion ports, Rev 7 records a trial build showing 32 channels of USB audio fit the ECP5-25K, Rev 8 gives every channel the tap's output gain, Rev 9 adds a ninth codec for the loudspeaker, and Rev 10 records the plan for the board's layout. Nothing here has been built or tested. Items marked UNVERIFIED are from recollection, not from a datasheet or a measurement, and need checking before any schematic work. The AK4619VN figures are from its datasheet, AKM 200900082-E-00 of 2021/06, read from a third-party copy (§References); check them against AKM's own before the schematic.
 
@@ -108,10 +108,10 @@ transmit pair ══ DC block ◄─ op-amp driver (gain) ◄─ codec DAC (diff
 
 **Receive, the pair to the ADC.**
 
-1. **Input.** The AK4619's ADC inputs are differential (IN1P/IN1N to IN4P/IN4N), 25kΩ typical, 17kΩ minimum, with a full scale of 2.83Vpp, about +2.2dBu, proportional to AVDD (0.858 × AVDD). The table gives it as "±2.83Vpp" for the differential input; measured on codec2, it is across the pair: 1.65V RMS, +6.6dBu, at −6dB input gain (`codec_board.md` §4). The secondary floats, which suits a differential input. Bias the inputs as the datasheet's application circuit does, probably by coupling capacitors to internally biased inputs; not from VCOM, which the datasheet says must not be loaded. No ground connection is needed.
+1. **Input.** The AK4619's ADC inputs are differential (IN1P/IN1N to IN4P/IN4N), 25kΩ typical, 17kΩ minimum, with a full scale of 2.83Vpp, about +2.2dBu, proportional to AVDD (0.858 × AVDD). The table gives it as "±2.83Vpp" for the differential input; measured on codec2, it is across the pair, at 0dB gain: 2.06V RMS, +8.5dBu, at −6dB input gain (`codec_board.md` §4). The secondary floats, which suits a differential input. Bias the inputs as the datasheet's application circuit does, probably by coupling capacitors to internally biased inputs; not from VCOM, which the datasheet says must not be loaded. No ground connection is needed.
 2. **Protection.** The analog inputs' absolute maximum is AVDD + 0.3V. In the ring overlap the secondary sees about 3V RMS (`station_circuit.md` §7.1), about ±4.5V peak, and ring transients can be faster and larger. So clamps are needed: clamp diodes to the rails on each input, behind the strip's 1kΩ and a small series resistor at the codec, as codec2 has (`codec_board.md` §3.3), or a low-capacitance TVS.
 3. **Filtering.** A small RC — the strip's 1kΩ and a few nF — for RF and the codec's sampling images. The codec's digital decimation filter does the real anti-aliasing at 48kHz, so this part is easy.
-4. **Level.** With no hybrid, each ADC hears its own transmit at full strength. Set the ADC's full scale at or above the DAC's level at the secondary, or the ADC clips on its own pilot and tone. The AK4619 has a gain amplifier ahead of each ADC, −6 to +27dB in 3dB steps, set per channel by register: an input trim in the chip that does on the receive side what the A32's switchable references did. At −6dB the full scale is +6.6dBu, measured.
+4. **Level.** With no hybrid, each ADC hears its own transmit at full strength. Set the ADC's full scale at or above the DAC's level at the secondary, or the ADC clips on its own pilot and tone. The AK4619 has a gain amplifier ahead of each ADC, −6 to +27dB in 3dB steps, set per channel by register: an input trim in the chip that does on the receive side what the A32's switchable references did. At −6dB the full scale is +8.5dBu, measured. Turn on the codec's high-pass filter on every ADC (register 0x0D), which takes out its DC offset.
 
 **Transmit, the DAC to the pair. The hard direction.**
 
@@ -340,6 +340,10 @@ On cost alone, no: the A32 and the Digiface are owned, and the game is not for s
 - Coolaudio V1402 datasheet (ADAT decoder, fallback): https://www.coolaudio.com/docs/COOLAUDIO_V1402_DATASHEET.pdf
 
 # 9. Revision History
+
+## 9.18 Changes in Rev 18
+
+— The ADC's full scale corrected, 2026-12-31 (§5.3; `codec_board.md` Rev 13): +8.5dBu at −6dB input gain, not +6.6dBu; codec2's receive readings of 2026-12-26, those of §5.7 included, are 1.92dB high, by a calibration left in the gateware. Pilot-to-noise and the transmit levels stand. The codecs' high-pass filters are to be on.
 
 ## 9.17 Changes in Rev 17
 

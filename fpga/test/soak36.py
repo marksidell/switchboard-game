@@ -2,7 +2,7 @@ import sys, numpy as np
 N, FS = 36, 48000
 import os
 # Counter-pattern channels LO..NC-1; NC..35 are logged as they change.
-# USB36DBG: 4:30 (30-35 fault counters). USB36C2: 6:35 (4-5 codec board, 35 status).
+# USB36DBG: 4:30 (30-35 fault counters). USB36C2: 12:34 (4-11 codec boards, 34-35 status).
 LO, NC = (int(v) for v in os.environ.get("SOAK_CHANNELS", "4:30").split(":"))
 F = np.array([2000, 2500, 3000, 3500]); A = 10 ** (-12 / 20)
 B = 3072                                   # pattern and all four sines repeat
