@@ -2,7 +2,7 @@
 
 **Version 2: The Audio Board**
 
-*Rev 19. The changes in each revision are in §9.*
+*Rev 20. The changes in each revision are in §9.*
 
 The design document for the second version of the game's audio hardware: an audio board of our own in place of the Ferrofish A32, driven by an FPGA that is itself the USB audio interface, so the RME Digiface goes too. It began in a design discussion on 2026-11-29 in a session that did not have the project's documents; Rev 2 checked it against them, Rev 3 moves the codecs off the line boards and works out the cabling and the analog front end, Rev 4 puts in the codec's datasheet figures, Rev 5 makes USB on the audio board the plan, with the Digiface stage set aside, Rev 6 prototypes on Tiliqua's expansion ports, Rev 7 records a trial build showing 32 channels of USB audio fit the ECP5-25K, Rev 8 gives every channel the tap's output gain, Rev 9 adds a ninth codec for the loudspeaker, and Rev 10 records the plan for the board's layout. Nothing here has been built or tested. Items marked UNVERIFIED are from recollection, not from a datasheet or a measurement, and need checking before any schematic work. The AK4619VN figures are from its datasheet, AKM 200900082-E-00 of 2021/06, read from a third-party copy (§References); check them against AKM's own before the schematic.
 
@@ -285,10 +285,10 @@ If the tap passes, every other strip is easier.
 | 5 | Muting at power-up, power-down, and loss of USB or the host (§7, question 5) | done 2026-12-31, the AD3 across codec2's TX±, a 1kHz tone at −20dBFS (430mV peak) playing. Host program killed, interrupted or frozen: the tone stops, silence. USB pulled: the same, 9mV at most, gone in about 15ms; plugged back: nothing. Tiliqua off: 7mV at most. Tiliqua on: one 245mV click as the codec starts, mostly gone in 10ms, 15dB under the operator tone's peak, accepted. Codec2's 5V switched alone, its codec playing: bursts of 1.5V off and 1.9V on; the audio board's supplies come and go together, so to be measured there. A tone's start was ragged for its first 0.5ms, with one 1V spike: the last frame of the stream before was played first, and the buffer ran dry in the first few samples. Both fixed in the gateware (`fpga/playout.py`, `fpga/tiliqua-usb36.patch`) and measured 2027-01-01: four starts, all clean | no |
 | 6 | Cat5 and the DB25 adapter: crosstalk and ring clicks (§7, question 4) | one adapter built; codec2 over Cat5; repeat 2 and 3 | for 2 |
 | 7 | The loudspeaker channel into its 600Ω transformer at +11.9dBm (§5.5) | codec2's channel 2 into the monitor transformer: level and THD | no |
-| 8 | More than one codec: shared clocks, separate data lines | a second codec board on ex1, four channels. Optional; the prototype's only test of scaling | no |
+| 8 | More than one codec: shared clocks, separate data lines | done 2027-01-01, a second codec2 on ex1 with each channel's TX looped to its RX, the first on ex0 with the tap and station 22. Both codecs on the same frame: the delay between them the same within 0.0013 samples over 12 stream starts, and to 0.0002 after one codec's ribbon was pulled and replaced. The other codec took no notice of that: level unchanged, no click. Loop −2.4dB against −2.9 reckoned; crosstalk on the second board −85dB. A 10-minute 36-channel soak with both boards: no errors. The prototype's only test of scaling | no |
 | 9 | The game on the new hardware | `sbaudio` on Tiliqua, the gateware moving codec2 to slots 22 and 23; the loopback channels look like idle circuits hearing their own pilots. Optional | for a real call |
 
-Order: 5 on the bench; 1 and 2 in one switchboard session, with 7 if the monitor transformer is at hand; 6 when an adapter exists; 8 and 9 if wanted. Not testable on the prototype, and resting on the layout rules of §5.4.2: crosstalk among nine codecs on one board, and the USB pair's routing.
+Order: 5 on the bench; 1 and 2 in one switchboard session, with 7 if the monitor transformer is at hand; 6 when an adapter exists; 9 if wanted. Not testable on the prototype, and resting on the layout rules of §5.4.2: crosstalk among nine codecs on one board, and the USB pair's routing.
 
 ## 5.8 The Alternative Kept: Codecs on the Line Boards
 
@@ -340,6 +340,10 @@ On cost alone, no: the A32 and the Digiface are owned, and the game is not for s
 - Coolaudio V1402 datasheet (ADAT decoder, fallback): https://www.coolaudio.com/docs/COOLAUDIO_V1402_DATASHEET.pdf
 
 # 9. Revision History
+
+## 9.20 Changes in Rev 20
+
+— Two codecs, 2027-01-01 (§5.7, check 8 done): a second codec2 on ex1 keeps the same frame as the first, through stream starts and through losing its supply and being configured again.
 
 ## 9.19 Changes in Rev 19
 
