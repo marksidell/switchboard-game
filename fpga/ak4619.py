@@ -11,8 +11,11 @@ registers. This driver does its own I2C:
   2. ~140 ms for the input coupling capacitors to charge (datasheet 9.6)
      before the ADCs are powered up.
   3. Write registers 0x00-0x14 (CFG), then read them back and compare.
-  4. Release reset (RSTN) and soft mute. After that the bus is quiet except
-     when the mute changes.
+  4. Release reset (RSTN) and soft mute.
+  5. On each `check` pulse, read register 0x00 back. A codec that lost its
+     digital supply comes back with every register at its default, powered
+     down, and says nothing. If the read is wrong twice running, start again
+     from step 1. CodecChecker, below, gives the pulses, one codec at a time.
 
 If the configuration write is not acknowledged, or the read-back does not
 match (no board on the port yet: with nothing on SDA the ECP5's default
@@ -21,7 +24,8 @@ so the board can be plugged in after the bitstream starts.
 
 Status, for the top level to show: cfg_ack (the codec acknowledged the
 configuration write), readback_done, readback_ok, and nacks (a saturating
-count of failed transactions).
+count of failed transactions). The first three are cleared when a check fails,
+so they show the codec's present state.
 """
 from amaranth import *
 from amaranth.lib import wiring
@@ -71,10 +75,12 @@ class BareAK4619(wiring.Component):
     PDN_LOW_CYC  = 2**20  # ~17 ms at 60 MHz
     PDN_WAIT_CYC = 2**23  # ~140 ms
     RETRY_CYC    = 2**26  # ~1.1 s between attempts while the codec does not answer
+    I2C_PERIOD_CYC = 256  # ~230 kHz
 
     i2c:   Out(I2CPinSignature())
     pdn_d: Out(1)
     codec_mute: In(1, init=1)
+    check: In(1)
 
     cfg_ack:       Out(1)
     readback_done: Out(1)
@@ -89,7 +95,7 @@ class BareAK4619(wiring.Component):
         m = Module()
 
         # Control: I2C and PDN.
-        m.submodules.i2c = streamer = i2c.I2CStreamer(period_cyc=256)  # ~230 kHz
+        m.submodules.i2c = streamer = i2c.I2CStreamer(period_cyc=self.I2C_PERIOD_CYC)
         ctl = streamer.control
         wiring.connect(m, streamer.pins, wiring.flipped(self.i2c))
         m.d.comb += ctl.address.eq(self.ADDR)
@@ -129,6 +135,16 @@ class BareAK4619(wiring.Component):
         def nack_check():
             with m.If(ctl.status.error & (self.nacks != 0xFF)):
                 m.d.sync += self.nacks.eq(self.nacks + 1)
+
+        # Register check: a pulse waits here until the FSM is idle.
+        chk_due = Signal()
+        chk_got = Signal()
+        chk_bad = Signal()
+        chk_val = Signal(8)
+        with m.If(self.check):
+            m.d.sync += chk_due.eq(1)
+        with m.If(ctl.o.valid):
+            m.d.sync += [chk_val.eq(ctl.o.payload), chk_got.eq(1)]
 
         m.d.comb += rd.addr.eq(idx)
         with m.FSM():
@@ -195,12 +211,38 @@ class BareAK4619(wiring.Component):
                     with m.Else():
                         m.next = "RETRY"
 
-            # Run: write 0x00 and 0x14 only when what they should hold changes.
+            # Run: write 0x00 and 0x14 when what they should hold changes, and
+            # check 0x00 when asked.
             with m.State("IDLE"):
                 with m.If(want00 != have00):
                     m.next = "W00-REG"
                 with m.Elif(want14 != have14):
                     m.next = "W14-REG"
+                with m.Elif(chk_due):
+                    m.d.sync += [chk_due.eq(0), chk_bad.eq(0)]
+                    m.next = "CHK-REG"
+            with m.State("CHK-REG"):
+                m.d.comb += [ctl.i.valid.eq(1), ctl.i.payload.rw.eq(0),
+                             ctl.i.payload.data.eq(0x00)]
+                m.d.sync += chk_got.eq(0)
+                m.next = "CHK-READ"
+            with m.State("CHK-READ"):
+                m.d.comb += [ctl.i.valid.eq(1), ctl.i.payload.rw.eq(1),
+                             ctl.i.payload.last.eq(1)]
+                m.next = "CHK-WAIT"
+            with m.State("CHK-WAIT"):
+                with m.If(~ctl.status.busy & ctl.status.rx_empty):
+                    nack_check()
+                    with m.If(~ctl.status.error & chk_got & (chk_val == have00)):
+                        m.next = "IDLE"
+                    with m.Elif(~chk_bad):
+                        m.d.sync += chk_bad.eq(1)
+                        m.next = "CHK-REG"
+                    with m.Else():
+                        m.d.sync += [self.cfg_ack.eq(0), self.readback_done.eq(0),
+                                     self.readback_ok.eq(0), pdn.eq(0), delay.eq(0),
+                                     have00.eq(self.CFG[0x00]), have14.eq(self.CFG[0x14])]
+                        m.next = "PDN-LOW"
             for reg, want, have in [(0x00, want00, have00), (0x14, want14, have14)]:
                 val = Signal(8, name=f"val{reg:02x}")
                 with m.State(f"W{reg:02X}-REG"):
@@ -219,4 +261,31 @@ class BareAK4619(wiring.Component):
                             m.d.sync += have.eq(val)
                         m.next = "IDLE"
 
+        return m
+
+
+class CodecChecker(wiring.Component):
+    """Asks each codec in turn to check its registers, one codec per SLOT_CYC,
+    so that only one check is ever under way. SLOTS is the audio board's nine
+    codecs: each is checked about once a second, however many are fitted."""
+
+    SLOTS = 9
+    SLOT_CYC = 6_666_667  # 0.11 s at 60 MHz
+
+    def __init__(self, n_codecs):
+        assert n_codecs <= self.SLOTS
+        self.n = n_codecs
+        super().__init__({"check": Out(n_codecs)})
+
+    def elaborate(self, platform):
+        m = Module()
+        timer = Signal(range(self.SLOT_CYC))
+        slot = Signal(range(self.SLOTS))
+        with m.If(timer == self.SLOT_CYC - 1):
+            m.d.sync += [timer.eq(0),
+                         slot.eq(Mux(slot == self.SLOTS - 1, 0, slot + 1))]
+            for k in range(self.n):
+                m.d.comb += self.check[k].eq(slot == k)
+        with m.Else():
+            m.d.sync += timer.eq(timer + 1)
         return m

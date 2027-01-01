@@ -18,7 +18,10 @@ USB channels, both directions, from CODECS:
 
 A board missing from its port is retried about once a second, and its status
 word reads 0x0003, the read-back done and not matching (an open SDA reads as an
-acknowledge); the rest runs as usual.
+acknowledge); the rest runs as usual. A board that is running has one register
+read back about once a second, in turn with the others, and is reset and
+configured again if it has lost it, so a board can be unplugged and plugged
+back in.
 
 When nothing has played over USB for 10 ms, the codecs' outputs are silent.
 (They once looped their inputs back; with a line on a channel, which hears its
@@ -36,7 +39,8 @@ sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), ".."
 from amaranth import *
 from amaranth.lib import cdc, wiring
 
-from ak4619 import BareAK4619
+from ak4619 import BareAK4619, CodecChecker
+from playout import Playout
 from tdm import TDMCodecs
 from tiliqua import usb_audio
 from tiliqua.build.cli import top_level_cli
@@ -74,6 +78,7 @@ class USBAudio36Codec2Top(Elaboratable):
 
         # The codecs: one TDM engine, and each codec's control on its own port.
         m.submodules.tdm = tdm = TDMCodecs(len(CODECS))
+        m.submodules.checker = checker = CodecChecker(len(CODECS))
         ctls = []
         for k, (port, _, _) in enumerate(CODECS):
             prov = eurorack_pmod.PMODProvider(port)
@@ -90,6 +95,7 @@ class USBAudio36Codec2Top(Elaboratable):
                 prov.pins.i2s.sdin1.eq(tdm.sdin[k]),
                 tdm.sdout[k].eq(prov.pins.i2s.sdout1),
                 ctl.codec_mute.eq(reboot.mute),
+                ctl.check.eq(checker.check[k]),
             ]
             ctls.append(ctl)
 
@@ -98,33 +104,17 @@ class USBAudio36Codec2Top(Elaboratable):
 
         # Everything is paced by the TDM engine: each ADC frame taken by USB
         # pulls exactly one frame from USB out (see top.py).
-        dac = [Signal.like(usbif.o.payload[0]) for _ in range(N)]
-        dac_valid = Signal()
-        tick = Signal()
+        m.submodules.playout = playout = Playout(N)
+        wiring.connect(m, usbif.o, playout.i)
+        dac = playout.frame
         m.d.comb += [
-            tick.eq(tdm.o.valid & usbif.i.ready),
+            playout.tick.eq(tdm.o.valid & usbif.i.ready),
             tdm.o.ready.eq(usbif.i.ready),
             usbif.i.valid.eq(tdm.o.valid),
-            usbif.o.ready.eq(tick),
         ]
-        m.d.sync += dac_valid.eq(0)
-        with m.If(tick & usbif.o.valid):
-            m.d.sync += dac_valid.eq(1)
-            for n in range(N):
-                m.d.sync += dac[n].eq(usbif.o.payload[n])
 
-        # USB OUT is idle when no frame has come for 480 ticks (10 ms).
-        idle_cnt = Signal(range(481), init=480)
-        out_idle = Signal()
-        with m.If(tick):
-            with m.If(usbif.o.valid):
-                m.d.sync += idle_cnt.eq(0)
-            with m.Elif(idle_cnt != 480):
-                m.d.sync += idle_cnt.eq(idle_cnt + 1)
-        m.d.comb += out_idle.eq(idle_cnt == 480)
-
-        # Codec channels to and from USB; silence to the DACs when USB is idle.
-        m.d.comb += tdm.i.valid.eq(dac_valid | (tick & out_idle))
+        # Codec channels to and from USB.
+        m.d.comb += tdm.i.valid.eq(playout.valid)
         codec_ch = set()
         for k, (_, base, _) in enumerate(CODECS):
             for s in range(TDMCodecs.SLOTS):
@@ -132,7 +122,7 @@ class USBAudio36Codec2Top(Elaboratable):
                 codec_ch.add(ch)
                 m.d.comb += [
                     usbif.i.payload[ch].eq(tdm.o.payload[k * TDMCodecs.SLOTS + s]),
-                    tdm.i.payload[k * TDMCodecs.SLOTS + s].eq(Mux(out_idle, 0, dac[ch])),
+                    tdm.i.payload[k * TDMCodecs.SLOTS + s].eq(dac[ch]),
                 ]
 
         # Loopback channels.

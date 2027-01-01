@@ -49,6 +49,25 @@ index 46c405a..44a9bc3 100644
          def detect_active_audio_in(m, name: str, usb, ep2_in):
              audio_in_seen   = Signal(name=f"{name}_audio_in_seen")
              audio_in_active = Signal(name=f"{name}_audio_in_active")
+diff --git a/gateware/src/tiliqua/usb_audio/audio_to_channels.py b/gateware/src/tiliqua/usb_audio/audio_to_channels.py
+index 2cfe3fa..8e1cc3c 100644
+--- a/gateware/src/tiliqua/usb_audio/audio_to_channels.py
++++ b/gateware/src/tiliqua/usb_audio/audio_to_channels.py
+@@ -109,9 +109,11 @@ class AudioToChannels(wiring.Component):
+         for n in range(self.nr_channels):
+             with m.If((self.from_usb.channel_nr == n) & self.from_usb.valid):
+                 m.d.usb += dac_fifo.w_data[n*SW:(n+1)*SW].eq(self.from_usb.payload[N_ZFILL:])
+-                # Write all channels on every incoming zero'th channel
+-                # This should work even if < 4 channels are used.
+-                if n == 0:
++                # Write the frame when its last channel arrives. Written on
++                # channel 0 instead, each frame has the other channels of the
++                # one before, and a stream's last frame waits here until the
++                # next stream starts, and is played then.
++                if n == self.nr_channels - 1:
+                     m.d.usb += dac_fifo.w_en.eq(1)
+ 
+         m.d.comb += [
 diff --git a/gateware/src/tiliqua/usb_audio/channels_to_usb_stream.py b/gateware/src/tiliqua/usb_audio/channels_to_usb_stream.py
 index e948485..5e00029 100644
 --- a/gateware/src/tiliqua/usb_audio/channels_to_usb_stream.py
